@@ -1,0 +1,14 @@
+[
+  {
+    "id": 1,
+    "question": "什么是RAG？"
+  },
+  {
+    "id": 2,
+    "question": "向量数据库在大模型应用中有什么作用？"
+  },
+  {
+    "id": 3,
+    "question": "LangChain和Dify有什么区别？"
+  }
+]
