@@ -1,14 +1,18 @@
 [
   {
-    "id": 1,
+    "id": "q001",
     "question": "什么是RAG？"
   },
   {
-    "id": 2,
-    "question": "向量数据库在大模型应用中有什么作用？"
+    "id": "q002",
+    "question": "Agent和Workflow有什么区别？"
   },
   {
-    "id": 3,
-    "question": "LangChain和Dify有什么区别？"
+    "id": "q003",
+    "question": "LoRA为什么能够减少可训练参数？"
+  },
+  {
+    "id": "q004",
+    "question": "[FAIL] 模拟一次模型调用失败"
   }
 ]
