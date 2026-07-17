@@ -1,162 +1,200 @@
-import json
 import logging
-from pathlib import Path
-from typing import Any
+import time
+from datetime import datetime
 
-from app.config import BASE_DIR, settings
-from app.llm_client import LLMClientError, MockLLMClient
+from app.clients.mock_client import MockLLMClient
+from app.config import get_settings
+from app.exceptions import ClientError, PlaygroundError
+from app.io_utils import load_questions, save_results
+from app.logging_config import setup_logging
+from app.schemas import (
+    BatchSummary,
+    GenerationResult,
+    Question,
+    RunStatus,
+)
 
-DATA_DIR = BASE_DIR / "data"
-LOG_DIR = BASE_DIR / "logs"
+logger = logging.getLogger(__name__)
 
-QUESTIONS_FILE = DATA_DIR / "questions.json"
-RESULTS_FILE = DATA_DIR / "results.json"
-LOG_FILE = LOG_DIR / "app.log"
+def process_question(
+    question: Question,
+    client: MockLLMClient,
+    timeout: float,
+) -> GenerationResult:
+    """Process one question and always return a structured result."""
 
-def setup_logging() -> None:
-    LOG_DIR.mkdir(parents=True, exist_ok=True)
+    start_time = time.perf_counter()
 
-    log_level = getattr(
-        logging,
-        settings.log_level.upper(),
-        logging.INFO,
+    logger.info(
+        "Processing question_id=%s",
+        question.id,
     )
-
-    logging.basicConfig(
-        level=log_level,
-        format=(
-            "%(asctime)s | %(levelname)s | "
-            "%(name)s | %(message)s"
-        ),
-        handlers=[
-            logging.StreamHandler(),
-            logging.FileHandler(LOG_FILE, encoding="utf-8"),
-        ],
-        force=True,
-    )
-
-def load_questions(file_path: Path) -> list[dict[str, Any]]:
-    if not file_path.exists():
-        raise FileNotFoundError(f"问题文件不存在：{file_path}")
 
     try:
-        with file_path.open(
-            "r",
-            encoding="utf-8",
-        ) as file:
-            questions = json.load(file)
-    except json.JSONDecodeError as exc:
-        raise ValueError(
-            f"问题文件不是合法JSON：{exc}"
-        ) from exc
-
-    if not isinstance(questions, list):
-        raise ValueError("问题文件的根节点必须是JSON数组")
-
-    return questions
-
-def save_results(
-    results: list[dict[str, Any]],
-    file_path: Path,
-) -> None:
-    file_path.parent.mkdir(parents=True, exist_ok=True)
-
-    with file_path.open(
-        "w",
-        encoding="utf-8",
-    ) as file:
-        json.dump(
-            results,
-            file,
-            ensure_ascii=False,
-            indent=2,
+        answer = client.generate(
+            prompt=question.question,
+            timeout=timeout,
         )
 
-def process_questions() -> None:
-    logger = logging.getLogger(__name__)
+        latency_ms = (
+            time.perf_counter() - start_time
+        ) * 1000
 
-    client = MockLLMClient(model=settings.llm_model)
-    questions = load_questions(QUESTIONS_FILE)
+        logger.info(
+            "Question completed question_id=%s latency_ms=%.2f",
+            question.id,
+            latency_ms,
+        )
 
-    results: list[dict[str, Any]] = []
+        return GenerationResult(
+            question_id=question.id,
+            question=question.question,
+            answer=answer,
+            status=RunStatus.SUCCESS,
+            model=client.model_name,
+            latency_ms=latency_ms,
+            error=None,
+        )
+
+    except ClientError as exc:
+        latency_ms = (
+            time.perf_counter() - start_time
+        ) * 1000
+
+        logger.warning(
+            "Question failed question_id=%s error=%s",
+            question.id,
+            str(exc),
+        )
+
+        return GenerationResult(
+            question_id=question.id,
+            question=question.question,
+            answer=None,
+            status=RunStatus.FAILED,
+            model=client.model_name,
+            latency_ms=latency_ms,
+            error=str(exc),
+        )
+
+def build_summary(
+    results: list[GenerationResult],
+    total_latency_ms: float,
+) -> BatchSummary:
+    """Build a validated batch summary."""
+
+    success_count = sum(
+        result.status == RunStatus.SUCCESS
+        for result in results
+    )
+
+    failed_count = sum(
+        result.status == RunStatus.FAILED
+        for result in results
+    )
+
+    return BatchSummary(
+        total=len(results),
+        success=success_count,
+        failed=failed_count,
+        total_latency_ms=total_latency_ms,
+    )
+
+def run() -> None:
+    """Run one batch generation task."""
+
+    settings = get_settings()
+
+    setup_logging(
+        log_level=settings.log_level,
+        log_dir=settings.log_dir,
+    )
 
     logger.info(
-        "开始处理问题，数量=%s，模型=%s",
+        "Starting LLM playground environment=%s model=%s",
+        settings.app_env,
+        settings.model_name,
+    )
+
+    questions = load_questions(settings.input_file)
+
+    logger.info(
+        "Loaded questions count=%d input_file=%s",
         len(questions),
-        settings.llm_model,
+        settings.input_file,
     )
 
-    for item in questions:
-        question_id = item.get("id")
-        question = str(item.get("question", "")).strip()
+    client = MockLLMClient(
+        model_name=settings.model_name,
+    )
 
-        if not question:
-            logger.warning(
-                "跳过空问题，id=%s",
-                question_id,
-            )
-            continue
+    batch_start_time = time.perf_counter()
 
-        messages = [
-            {
-                "role": "system",
-                "content": "你是一名AI学习助手。",
-            },
-            {
-                "role": "user",
-                "content": question,
-            },
-        ]
+    results = [
+        process_question(
+            question=question,
+            client=client,
+            timeout=settings.request_timeout,
+        )
+        for question in questions
+    ]
 
-        try:
-            response = client.chat(messages)
+    total_latency_ms = (
+        time.perf_counter() - batch_start_time
+    ) * 1000
 
-            result = {
-                "id": question_id,
-                "question": question,
-                "status": "success",
-                "response": response.to_dict(),
-            }
+    summary = build_summary(
+        results=results,
+        total_latency_ms=total_latency_ms,
+    )
 
-            logger.info(
-                "问题处理成功，id=%s，耗时=%ss",
-                question_id,
-                response.elapsed_seconds,
-            )
+    timestamp = datetime.now().strftime(
+        "%Y%m%d_%H%M%S"
+    )
+    output_file = (
+        settings.output_dir
+        / f"results_{timestamp}.json"
+    )
 
-        except LLMClientError as exc:
-            logger.exception(
-                "模型调用失败，id=%s",
-                question_id,
-            )
-
-            result = {
-                "id": question_id,
-                "question": question,
-                "status": "failed",
-                "error": str(exc),
-            }
-
-        results.append(result)
-
-    save_results(results, RESULTS_FILE)
+    save_results(
+        path=output_file,
+        results=results,
+    )
 
     logger.info(
-        "处理完成，结果文件=%s",
-        RESULTS_FILE,
+        (
+            "Batch completed total=%d success=%d "
+            "failed=%d total_latency_ms=%.2f output=%s"
+        ),
+        summary.total,
+        summary.success,
+        summary.failed,
+        summary.total_latency_ms,
+        output_file,
     )
 
-def main() -> None:
-    setup_logging()
+def main() -> int:
+    """
+    Application entry point.
 
-    logger = logging.getLogger(__name__)
+    Returns:
+        0 when the batch succeeds at the application level.
+        1 when a fatal application error occurs.
+    """
 
     try:
-        process_questions()
-    except (FileNotFoundError, ValueError) as exc:
-        logger.error("程序启动失败：%s", exc)
+        run()
+        return 0
+    except PlaygroundError:
+        logger.exception(
+            "Playground execution failed"
+        )
+        return 1
     except Exception:
-        logger.exception("发生未预期异常")
+        logger.exception(
+            "Unexpected application error"
+        )
+        return 1
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
