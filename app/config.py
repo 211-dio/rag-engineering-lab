@@ -1,33 +1,45 @@
-import os
-from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
-from dotenv import load_dotenv
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
-# 项目根目录
-BASE_DIR = Path(__file__).resolve().parent.parent
+class Settings(BaseSettings):
+    """Application configuration loaded from environment variables."""
 
-# 加载项目根目录下的.env文件
-load_dotenv(BASE_DIR / ".env")
+    app_env: Literal["development", "testing", "production"] = "development"
+    log_level: Literal[
+        "DEBUG",
+        "INFO",
+        "WARNING",
+        "ERROR",
+        "CRITICAL",
+    ] = "INFO"
 
-@dataclass(frozen=True)
-class Settings:
-    app_env: str
-    log_level: str
-    llm_provider: str
-    llm_model: str
-    llm_api_key: str
-    llm_base_url: str
+    input_file: Path = Path("data/questions.json")
+    output_dir: Path = Path("data/results")
+    log_dir: Path = Path("logs")
 
-    @classmethod
-    def from_env(cls) -> "Settings":
-        return cls(
-            app_env=os.getenv("APP_ENV", "development"),
-            log_level=os.getenv("LOG_LEVEL", "INFO"),
-            llm_provider=os.getenv("LLM_PROVIDER", "mock"),
-            llm_model=os.getenv("LLM_MODEL", "mock-model"),
-            llm_api_key=os.getenv("LLM_API_KEY", ""),
-            llm_base_url=os.getenv("LLM_BASE_URL", ""),
-        )
+    model_name: str = Field(
+        default="mock-model",
+        min_length=1,
+    )
+    request_timeout: float = Field(
+        default=30.0,
+        gt=0,
+        le=300,
+    )
 
-settings = Settings.from_env()
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=False,
+        extra="ignore",
+    )
+
+@lru_cache
+def get_settings() -> Settings:
+    """Create and cache one Settings instance per process."""
+
+    return Settings()
