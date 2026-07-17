@@ -1,30 +1,29 @@
-# 虚拟环境
+# Environment variables
+.env
+
+# Virtual environments
 .venv/
 venv/
 
-# 环境变量和密钥
-.env
-.env.local
-
-# Python 缓存
+# Python cache
 __pycache__/
-*.pyc[cod]
+*.py[cod]
+
+# Test cache
 .pytest_cache/
+.coverage
+htmlcov/
 
 # IDE
-.vscode/
 .idea/
+.vscode/
 
-# 日志
+# Runtime logs
 logs/*.log
 
-# 系统文件
+# Generated results
+data/results/*.json
+
+# Operating system
 .DS_Store
 Thumbs.db
-
-# 本地生成的运行结果
-data/results.json
-
-
-
-

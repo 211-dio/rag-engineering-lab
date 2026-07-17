@@ -1,0 +1,44 @@
+[
+  {
+    "id": 1,
+    "question": "什么是RAG？",
+    "status": "success",
+    "response": {
+      "content": "这是模拟模型对问题“什么是RAG？”的回答。",
+      "model": "mock-model",
+      "elapsed_seconds": 0.1004,
+      "metadata": {
+        "provider": "mock",
+        "message_count": 2
+      }
+    }
+  },
+  {
+    "id": 2,
+    "question": "向量数据库在大模型应用中有什么作用？",
+    "status": "success",
+    "response": {
+      "content": "这是模拟模型对问题“向量数据库在大模型应用中有什么作用？”的回答。",
+      "model": "mock-model",
+      "elapsed_seconds": 0.1004,
+      "metadata": {
+        "provider": "mock",
+        "message_count": 2
+      }
+    }
+  },
+  {
+    "id": 3,
+    "question": "LangChain和Dify有什么区别？",
+    "status": "success",
+    "response": {
+      "content": "这是模拟模型对问题“LangChain和Dify有什么区别？”的回答。",
+      "model": "mock-model",
+      "elapsed_seconds": 0.1008,
+      "metadata": {
+        "provider": "mock",
+        "message_count": 2
+      }
+    }
+  }
+]
