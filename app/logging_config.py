@@ -35,10 +35,13 @@ def setup_logging(
 
     root_logger = logging.getLogger()
     root_logger.setLevel(
-        getattr(logging, log_level.upper(), logging.INFO)
+        getattr(
+            logging,
+            log_level.upper(),
+            logging.INFO,
+        )
     )
 
-    # Prevent duplicate handlers when setup_logging is called repeatedly.
     root_logger.handlers.clear()
     root_logger.addHandler(console_handler)
     root_logger.addHandler(file_handler)

@@ -17,28 +17,66 @@ class Question(BaseModel):
         min_length=1,
         max_length=100,
     )
+
     question: str = Field(
         min_length=1,
         max_length=10_000,
     )
 
+class TokenUsage(BaseModel):
+    """Token usage returned by a model provider."""
+
+    prompt_tokens: int = Field(
+        default=0,
+        ge=0,
+    )
+
+    completion_tokens: int = Field(
+        default=0,
+        ge=0,
+    )
+
+    total_tokens: int = Field(
+        default=0,
+        ge=0,
+    )
+
 class GenerationResult(BaseModel):
-    """Result produced for one question."""
+    """Result of processing one question."""
 
     question_id: str = Field(
         min_length=1,
         max_length=100,
     )
+
     question: str = Field(
         min_length=1,
         max_length=10_000,
     )
 
     answer: str | None = None
-    status: RunStatus
-    model: str = Field(min_length=1)
 
-    latency_ms: float = Field(ge=0)
+    status: RunStatus
+
+    model: str = Field(
+        min_length=1,
+    )
+
+    latency_ms: float = Field(
+        ge=0,
+    )
+
+    attempts: int = Field(
+        default=1,
+        ge=1,
+    )
+
+    usage: TokenUsage = Field(
+        default_factory=TokenUsage,
+    )
+
+    finish_reason: str | None = None
+
     error: str | None = None
 
     created_at: datetime = Field(
@@ -47,10 +85,6 @@ class GenerationResult(BaseModel):
 
     @model_validator(mode="after")
     def validate_status_fields(self) -> Self:
-        """
-        Validate the relationship between status, answer and error.
-        """
-
         if self.status == RunStatus.SUCCESS:
             if not self.answer or not self.answer.strip():
                 raise ValueError(
@@ -73,10 +107,25 @@ class GenerationResult(BaseModel):
 class BatchSummary(BaseModel):
     """Summary of one batch execution."""
 
-    total: int = Field(ge=0)
-    success: int = Field(ge=0)
-    failed: int = Field(ge=0)
-    total_latency_ms: float = Field(ge=0)
+    total: int = Field(
+        ge=0,
+    )
+
+    success: int = Field(
+        ge=0,
+    )
+
+    failed: int = Field(
+        ge=0,
+    )
+
+    total_latency_ms: float = Field(
+        ge=0,
+    )
+
+    total_tokens: int = Field(
+        ge=0,
+    )
 
     @model_validator(mode="after")
     def validate_counts(self) -> Self:

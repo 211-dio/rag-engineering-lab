@@ -1,29 +1,20 @@
-# Environment variables
 .env
 
-# Virtual environments
 .venv/
 venv/
 
-# Python cache
 __pycache__/
 *.py[cod]
 
-# Test cache
 .pytest_cache/
 .coverage
 htmlcov/
 
-# IDE
 .idea/
 .vscode/
 
-# Runtime logs
 logs/*.log
-
-# Generated results
 data/results/*.json
 
-# Operating system
 .DS_Store
 Thumbs.db

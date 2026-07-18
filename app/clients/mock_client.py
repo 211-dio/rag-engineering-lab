@@ -1,39 +1,94 @@
-from app.exceptions import ClientError
+from app.clients.base import (
+    ClientTokenUsage,
+    LLMResponse,
+)
+from app.exceptions import (
+    ClientTimeoutError,
+    InvalidRequestClientError,
+    PermanentClientError,
+    TransientClientError,
+)
 
 class MockLLMClient:
-    """A deterministic fake LLM client for local development."""
+    """Fake LLM client for local testing."""
 
-    def __init__(self, model_name: str) -> None:
+    def __init__(
+        self,
+        model_name: str = "mock-model",
+    ) -> None:
         if not model_name.strip():
-            raise ValueError("model_name must not be empty")
+            raise ValueError(
+                "model_name must not be empty"
+            )
 
-        self.model_name = model_name
+        self._model_name = model_name
+        self._attempts: dict[str, int] = {}
+
+    @property
+    def model_name(self) -> str:
+        return self._model_name
+
+    def _get_attempt_number(
+        self,
+        prompt: str,
+    ) -> int:
+        current_attempt = (
+            self._attempts.get(prompt, 0) + 1
+        )
+
+        self._attempts[prompt] = current_attempt
+
+        return current_attempt
 
     def generate(
         self,
         prompt: str,
         timeout: float,
-    ) -> str:
-        """
-        Generate a deterministic mock response.
-
-        The timeout parameter is preserved so that this interface can
-        later be replaced by a real API client.
-        """
-
-        if timeout <= 0:
-            raise ClientError("Timeout must be greater than zero")
-
-        if not prompt.strip():
-            raise ClientError("Prompt must not be empty")
-
-        # Used to test the failure path intentionally.
-        if "[FAIL]" in prompt:
-            raise ClientError(
-                "Simulated model client failure"
+    ) -> LLMResponse:
+        if not prompt or not prompt.strip():
+            raise InvalidRequestClientError(
+                "Prompt must not be empty"
             )
 
-        return (
+        if timeout <= 0:
+            raise InvalidRequestClientError(
+                "Timeout must be greater than zero"
+            )
+
+        attempt = self._get_attempt_number(
+            prompt
+        )
+
+        if "[TIMEOUT]" in prompt:
+            raise ClientTimeoutError(
+                "Simulated request timeout"
+            )
+
+        if (
+            "[TRANSIENT]" in prompt
+            and attempt < 3
+        ):
+            raise TransientClientError(
+                "Simulated temporary service failure"
+            )
+
+        if "[FAIL]" in prompt:
+            raise PermanentClientError(
+                "Simulated permanent client failure"
+            )
+
+        answer = (
             f"[{self.model_name}] "
             f"Mock answer for: {prompt}"
+        )
+
+        return LLMResponse(
+            content=answer,
+            model=self.model_name,
+            usage=ClientTokenUsage(
+                prompt_tokens=10,
+                completion_tokens=20,
+                total_tokens=30,
+            ),
+            finish_reason="stop",
         )

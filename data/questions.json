@@ -1,18 +1,18 @@
 [
   {
     "id": "q001",
-    "question": "什么是RAG？"
+    "question": "请用100字以内解释什么是RAG。"
   },
   {
     "id": "q002",
-    "question": "Agent和Workflow有什么区别？"
+    "question": "请说明大模型应用中为什么需要设置请求超时。"
   },
   {
     "id": "q003",
-    "question": "LoRA为什么能够减少可训练参数？"
+    "question": "指数退避和随机抖动分别解决什么问题？"
   },
   {
     "id": "q004",
-    "question": "[FAIL] 模拟一次模型调用失败"
+    "question": "请用Python写一个最简单的重试装饰器。"
   }
 ]
