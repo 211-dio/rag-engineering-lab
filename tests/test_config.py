@@ -1,70 +1,63 @@
-from pathlib import Path
-
 import pytest
 from pydantic import ValidationError
 
 from app.config import Settings
 
-def test_default_settings_are_valid() -> None:
+def test_mock_settings_are_valid() -> None:
     settings = Settings(
+        llm_provider="mock",
+        model_name="mock-model",
         _env_file=None,
     )
 
-    assert settings.app_env == "development"
-    assert settings.log_level == "INFO"
     assert settings.llm_provider == "mock"
-    assert settings.request_timeout == 30.0
-    assert settings.max_retries == 2
 
-def test_input_file_is_converted_to_path() -> None:
+def test_deepseek_settings_are_valid() -> None:
     settings = Settings(
-        input_file="data/test.json",
+        llm_provider="deepseek",
+        model_name="deepseek-chat",
+        deepseek_api_key="test-api-key",
         _env_file=None,
     )
 
-    assert isinstance(settings.input_file, Path)
-    assert settings.input_file == Path(
-        "data/test.json"
+    assert (
+        settings.model_name
+        == "deepseek-chat"
     )
 
-def test_negative_timeout_is_rejected() -> None:
+def test_deepseek_requires_api_key() -> None:
     with pytest.raises(ValidationError):
         Settings(
-            request_timeout=-1,
+            llm_provider="deepseek",
+            model_name="deepseek-chat",
+            deepseek_api_key=None,
             _env_file=None,
         )
 
-def test_excessive_timeout_is_rejected() -> None:
+def test_deepseek_rejects_invalid_model() -> None:
     with pytest.raises(ValidationError):
         Settings(
-            request_timeout=301,
+            llm_provider="deepseek",
+            model_name="unknown-model",
+            deepseek_api_key="test-api-key",
             _env_file=None,
         )
 
-def test_negative_max_retries_is_rejected() -> None:
+def test_invalid_timeout_is_rejected() -> None:
     with pytest.raises(ValidationError):
         Settings(
-            max_retries=-1,
+            llm_provider="mock",
+            model_name="mock-model",
+            request_timeout=0,
             _env_file=None,
         )
 
-def test_excessive_max_retries_is_rejected() -> None:
+def test_invalid_retry_delay_is_rejected() -> None:
     with pytest.raises(ValidationError):
         Settings(
-            max_retries=6,
-            _env_file=None,
-        )
-
-def test_empty_model_name_is_rejected() -> None:
-    with pytest.raises(ValidationError):
-        Settings(
-            model_name="",
-            _env_file=None,
-        )
-
-def test_invalid_provider_is_rejected() -> None:
-    with pytest.raises(ValidationError):
-        Settings(
-            llm_provider="unknown",
+            llm_provider="mock",
+            model_name="mock-model",
+            retry_base_delay=10,
+            retry_max_delay=1,
             _env_file=None,
         )

@@ -1,1 +1,1 @@
-"""Test package."""
+"""Application tests."""

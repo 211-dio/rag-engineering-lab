@@ -26,16 +26,11 @@ class Settings(BaseSettings):
     ] = "INFO"
 
     input_file: Path = Path(
-        "data/questions.json"
+        "data/evaluation_questions.json"
     )
 
-    output_dir: Path = Path(
-        "data/results"
-    )
-
-    log_dir: Path = Path(
-        "logs"
-    )
+    output_dir: Path = Path("data/results")
+    log_dir: Path = Path("logs")
 
     llm_provider: Literal[
         "mock",
@@ -48,11 +43,7 @@ class Settings(BaseSettings):
         "https://api.deepseek.com"
     )
 
-    model_name: Literal[
-        "mock-model",
-        "deepseek-chat",
-        "deepseek-reasoner",
-    ] = "mock-model"
+    model_name: str = "mock-model"
 
     request_timeout: float = Field(
         default=60.0,
@@ -69,17 +60,17 @@ class Settings(BaseSettings):
     retry_base_delay: float = Field(
         default=0.5,
         ge=0,
-        le=10,
+        le=30,
     )
 
     retry_max_delay: float = Field(
         default=8.0,
         gt=0,
-        le=60,
+        le=120,
     )
 
     temperature: float = Field(
-        default=0.7,
+        default=0.2,
         ge=0,
         le=2,
     )
@@ -90,6 +81,12 @@ class Settings(BaseSettings):
         le=8192,
     )
 
+    max_repair_attempts: int = Field(
+        default=1,
+        ge=0,
+        le=2,
+    )
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
@@ -98,9 +95,16 @@ class Settings(BaseSettings):
     )
 
     @model_validator(mode="after")
-    def validate_provider_settings(
-        self,
-    ) -> "Settings":
+    def validate_settings(self) -> "Settings":
+        if (
+            self.retry_base_delay
+            > self.retry_max_delay
+        ):
+            raise ValueError(
+                "RETRY_BASE_DELAY must not be greater "
+                "than RETRY_MAX_DELAY"
+            )
+
         if self.llm_provider == "mock":
             if self.model_name != "mock-model":
                 raise ValueError(
@@ -130,19 +134,10 @@ class Settings(BaseSettings):
                     "LLM_PROVIDER=deepseek"
                 )
 
-        if (
-            self.retry_base_delay
-            > self.retry_max_delay
-        ):
-            raise ValueError(
-                "RETRY_BASE_DELAY must not be greater "
-                "than RETRY_MAX_DELAY"
-            )
-
         return self
 
 @lru_cache
 def get_settings() -> Settings:
-    """Return one cached Settings instance."""
+    """Return a cached Settings object."""
 
     return Settings()

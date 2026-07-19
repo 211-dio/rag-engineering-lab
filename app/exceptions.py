@@ -13,46 +13,61 @@ class InputValidationError(PlaygroundError):
 class ResultWriteError(PlaygroundError):
     """Raised when results cannot be written."""
 
+class PromptBuildError(PlaygroundError):
+    """Raised when a prompt cannot be built."""
+
+class StructuredOutputError(PlaygroundError):
+    """Base exception for structured output errors."""
+
+class EmptyModelOutputError(StructuredOutputError):
+    """Raised when the model returns empty content."""
+
+class JsonParseError(StructuredOutputError):
+    """Raised when model output is not valid JSON."""
+
+class SchemaValidationError(StructuredOutputError):
+    """Raised when JSON does not match the schema."""
+
 class ClientError(PlaygroundError):
-    """Base exception for LLM client failures."""
+    """Base exception for LLM client errors."""
 
 class RetryableClientError(ClientError):
-    """Base exception for retryable failures."""
+    """Base exception for retryable client failures."""
 
 class ClientTimeoutError(RetryableClientError):
-    """Raised when an LLM request times out."""
+    """Raised when a request times out."""
 
 class TransientClientError(RetryableClientError):
-    """Raised for temporary provider failures."""
+    """Raised for temporary service failures."""
 
 class RateLimitClientError(RetryableClientError):
-    """Raised when API rate limiting occurs."""
+    """Raised when the provider rate limit is reached."""
 
 class PermanentClientError(ClientError):
-    """Raised for non-retryable provider failures."""
+    """Base exception for non-retryable failures."""
 
 class AuthenticationClientError(
     PermanentClientError
 ):
     """Raised when API authentication fails."""
 
-class InvalidRequestClientError(
-    PermanentClientError
-):
-    """Raised when an API request is invalid."""
-
 class PermissionDeniedClientError(
     PermanentClientError
 ):
     """Raised when API access is denied."""
 
+class InvalidRequestClientError(
+    PermanentClientError
+):
+    """Raised when request parameters are invalid."""
+
 class ModelNotFoundClientError(
     PermanentClientError
 ):
-    """Raised when the requested model is unavailable."""
+    """Raised when a model is unavailable."""
 
 class RetryExhaustedError(ClientError):
-    """Raised when all retry attempts are exhausted."""
+    """Raised when retry attempts are exhausted."""
 
     def __init__(
         self,

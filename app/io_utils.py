@@ -9,7 +9,10 @@ from app.exceptions import (
     InputValidationError,
     ResultWriteError,
 )
-from app.schemas import GenerationResult, Question
+from app.schemas import (
+    BatchOutput,
+    Question,
+)
 
 def load_questions(
     path: Path,
@@ -17,67 +20,58 @@ def load_questions(
     """Load and validate questions from JSON."""
 
     try:
-        with path.open(
-            "r",
-            encoding="utf-8",
-        ) as file:
-            raw_data: Any = json.load(file)
-
-    except FileNotFoundError as exc:
-        raise InputFileError(
-            f"Input file does not exist: {path}"
-        ) from exc
-
-    except PermissionError as exc:
-        raise InputFileError(
-            f"Permission denied while reading: {path}"
-        ) from exc
-
-    except json.JSONDecodeError as exc:
-        raise InputFileError(
-            f"Input file contains invalid JSON: {path}"
-        ) from exc
-
+        text = path.read_text(
+            encoding="utf-8"
+        )
     except OSError as exc:
         raise InputFileError(
             f"Unable to read input file: {path}"
         ) from exc
 
-    if not isinstance(raw_data, list):
+    try:
+        payload: Any = json.loads(text)
+    except json.JSONDecodeError as exc:
         raise InputValidationError(
-            "The root value of input JSON must be a list"
+            f"Input file is not valid JSON: {exc}"
+        ) from exc
+
+    if not isinstance(payload, list):
+        raise InputValidationError(
+            "Input JSON root must be a list"
         )
 
-    if not raw_data:
+    try:
+        questions = [
+            Question.model_validate(item)
+            for item in payload
+        ]
+    except ValidationError as exc:
         raise InputValidationError(
-            "The input question list must not be empty"
+            f"Question validation failed: {exc}"
+        ) from exc
+
+    if not questions:
+        raise InputValidationError(
+            "Input question list must not be empty"
         )
 
-    questions: list[Question] = []
+    ids = [
+        question.id
+        for question in questions
+    ]
 
-    for index, item in enumerate(raw_data):
-        try:
-            question = Question.model_validate(item)
-
-        except ValidationError as exc:
-            raise InputValidationError(
-                f"Invalid question at index {index}"
-            ) from exc
-
-        questions.append(question)
+    if len(ids) != len(set(ids)):
+        raise InputValidationError(
+            "Question IDs must be unique"
+        )
 
     return questions
 
-def save_results(
+def save_batch_output(
     path: Path,
-    results: list[GenerationResult],
+    output: BatchOutput,
 ) -> None:
-    """Serialize and save generation results."""
-
-    payload = [
-        result.model_dump(mode="json")
-        for result in results
-    ]
+    """Save batch output as UTF-8 JSON."""
 
     try:
         path.parent.mkdir(
@@ -85,18 +79,14 @@ def save_results(
             exist_ok=True,
         )
 
-        with path.open(
-            "w",
-            encoding="utf-8",
-        ) as file:
-            json.dump(
-                payload,
-                file,
-                ensure_ascii=False,
+        path.write_text(
+            output.model_dump_json(
                 indent=2,
-            )
+            ),
+            encoding="utf-8",
+        )
 
-    except (OSError, TypeError) as exc:
+    except OSError as exc:
         raise ResultWriteError(
-            f"Unable to save results to: {path}"
+            f"Unable to write result file: {path}"
         ) from exc

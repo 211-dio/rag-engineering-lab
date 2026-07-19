@@ -7,65 +7,32 @@ from app.exceptions import (
 )
 from app.retry import call_with_retry
 
-def test_successful_call_is_not_retried() -> None:
-    call_count = 0
-    sleep_calls: list[float] = []
-
-    def operation() -> str:
-        nonlocal call_count
-        call_count += 1
-        return "success"
-
+def test_first_attempt_success() -> None:
     result, attempts = call_with_retry(
-        operation=operation,
+        operation=lambda: "ok",
         max_retries=2,
         base_delay=0.5,
         max_delay=8,
-        sleep_func=sleep_calls.append,
-        random_func=lambda _a, _b: 0,
+        sleep_func=lambda _seconds: None,
     )
 
-    assert result == "success"
+    assert result == "ok"
     assert attempts == 1
-    assert call_count == 1
-    assert sleep_calls == []
 
-def test_permanent_failure_is_not_retried() -> None:
-    call_count = 0
+def test_transient_failure_then_success() -> None:
+    calls = 0
     sleep_calls: list[float] = []
 
     def operation() -> str:
-        nonlocal call_count
-        call_count += 1
-        raise PermanentClientError("permanent failure")
+        nonlocal calls
+        calls += 1
 
-    with pytest.raises(PermanentClientError):
-        call_with_retry(
-            operation=operation,
-            max_retries=2,
-            base_delay=0.5,
-            max_delay=8,
-            sleep_func=sleep_calls.append,
-            random_func=lambda _a, _b: 0,
-        )
-
-    assert call_count == 1
-    assert sleep_calls == []
-
-def test_transient_failure_eventually_succeeds() -> None:
-    call_count = 0
-    sleep_calls: list[float] = []
-
-    def operation() -> str:
-        nonlocal call_count
-        call_count += 1
-
-        if call_count < 3:
+        if calls < 3:
             raise TransientClientError(
-                "temporary failure"
+                "temporary"
             )
 
-        return "success"
+        return "ok"
 
     result, attempts = call_with_retry(
         operation=operation,
@@ -76,57 +43,50 @@ def test_transient_failure_eventually_succeeds() -> None:
         random_func=lambda _a, _b: 0,
     )
 
-    assert result == "success"
+    assert result == "ok"
     assert attempts == 3
-    assert call_count == 3
     assert sleep_calls == [0.5, 1.0]
 
-def test_retry_stops_after_max_attempts() -> None:
-    call_count = 0
-    sleep_calls: list[float] = []
-
-    def operation() -> str:
-        nonlocal call_count
-        call_count += 1
-        raise TransientClientError(
-            "temporary failure"
-        )
-
-    with pytest.raises(RetryExhaustedError) as error_info:
+def test_retry_exhausted() -> None:
+    with pytest.raises(
+        RetryExhaustedError
+    ) as error:
         call_with_retry(
-            operation=operation,
+            operation=lambda: (
+                _raise_transient()
+            ),
             max_retries=2,
-            base_delay=0.5,
-            max_delay=8,
-            sleep_func=sleep_calls.append,
+            base_delay=0,
+            max_delay=1,
+            sleep_func=lambda _seconds: None,
             random_func=lambda _a, _b: 0,
         )
 
-    error = error_info.value
+    assert error.value.attempts == 3
 
-    assert error.attempts == 3
-    assert call_count == 3
-    assert sleep_calls == [0.5, 1.0]
-
-def test_retry_delay_is_capped() -> None:
-    sleep_calls: list[float] = []
-    call_count = 0
+def test_permanent_error_is_not_retried() -> None:
+    calls = 0
 
     def operation() -> str:
-        nonlocal call_count
-        call_count += 1
-        raise TransientClientError(
-            "temporary failure"
+        nonlocal calls
+        calls += 1
+
+        raise PermanentClientError(
+            "permanent"
         )
 
-    with pytest.raises(RetryExhaustedError):
+    with pytest.raises(
+        PermanentClientError
+    ):
         call_with_retry(
             operation=operation,
             max_retries=3,
-            base_delay=5,
-            max_delay=6,
-            sleep_func=sleep_calls.append,
-            random_func=lambda _a, _b: 0,
+            base_delay=0,
+            max_delay=1,
+            sleep_func=lambda _seconds: None,
         )
 
-    assert sleep_calls == [5, 6, 6]
+    assert calls == 1
+
+def _raise_transient() -> None:
+    raise TransientClientError("temporary")

@@ -1,1 +1,1 @@
-"""LLM playground application package."""
+"""LLM playground application."""

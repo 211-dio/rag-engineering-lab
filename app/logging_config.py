@@ -12,35 +12,24 @@ def setup_logging(
         exist_ok=True,
     )
 
-    log_file = log_dir / "playground.log"
-
     formatter = logging.Formatter(
-        fmt=(
-            "%(asctime)s | "
-            "%(levelname)-8s | "
-            "%(name)s | "
-            "%(message)s"
-        ),
-        datefmt="%Y-%m-%d %H:%M:%S",
+        (
+            "%(asctime)s | %(levelname)s | "
+            "%(name)s | %(message)s"
+        )
     )
 
     console_handler = logging.StreamHandler()
     console_handler.setFormatter(formatter)
 
     file_handler = logging.FileHandler(
-        filename=log_file,
+        log_dir / "playground.log",
         encoding="utf-8",
     )
     file_handler.setFormatter(formatter)
 
     root_logger = logging.getLogger()
-    root_logger.setLevel(
-        getattr(
-            logging,
-            log_level.upper(),
-            logging.INFO,
-        )
-    )
+    root_logger.setLevel(log_level)
 
     root_logger.handlers.clear()
     root_logger.addHandler(console_handler)

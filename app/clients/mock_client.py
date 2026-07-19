@@ -1,3 +1,5 @@
+import json
+
 from app.clients.base import (
     ClientTokenUsage,
     LLMResponse,
@@ -10,17 +12,12 @@ from app.exceptions import (
 )
 
 class MockLLMClient:
-    """Fake LLM client for local testing."""
+    """Deterministic fake LLM client for tests."""
 
     def __init__(
         self,
         model_name: str = "mock-model",
     ) -> None:
-        if not model_name.strip():
-            raise ValueError(
-                "model_name must not be empty"
-            )
-
         self._model_name = model_name
         self._attempts: dict[str, int] = {}
 
@@ -28,26 +25,21 @@ class MockLLMClient:
     def model_name(self) -> str:
         return self._model_name
 
-    def _get_attempt_number(
-        self,
-        prompt: str,
-    ) -> int:
-        current_attempt = (
-            self._attempts.get(prompt, 0) + 1
-        )
-
-        self._attempts[prompt] = current_attempt
-
-        return current_attempt
-
     def generate(
         self,
-        prompt: str,
+        system_prompt: str,
+        user_prompt: str,
         timeout: float,
+        json_mode: bool = False,
     ) -> LLMResponse:
-        if not prompt or not prompt.strip():
+        if not system_prompt.strip():
             raise InvalidRequestClientError(
-                "Prompt must not be empty"
+                "System prompt must not be empty"
+            )
+
+        if not user_prompt.strip():
+            raise InvalidRequestClientError(
+                "User prompt must not be empty"
             )
 
         if timeout <= 0:
@@ -55,40 +47,100 @@ class MockLLMClient:
                 "Timeout must be greater than zero"
             )
 
-        attempt = self._get_attempt_number(
-            prompt
+        attempt = (
+            self._attempts.get(user_prompt, 0) + 1
         )
+        self._attempts[user_prompt] = attempt
 
-        if "[TIMEOUT]" in prompt:
+        if "[TIMEOUT]" in user_prompt:
             raise ClientTimeoutError(
-                "Simulated request timeout"
+                "Simulated timeout"
             )
 
         if (
-            "[TRANSIENT]" in prompt
+            "[TRANSIENT]" in user_prompt
             and attempt < 3
         ):
             raise TransientClientError(
-                "Simulated temporary service failure"
+                "Simulated transient error"
             )
 
-        if "[FAIL]" in prompt:
+        if "[FAIL]" in user_prompt:
             raise PermanentClientError(
-                "Simulated permanent client failure"
+                "Simulated permanent error"
             )
 
-        answer = (
-            f"[{self.model_name}] "
-            f"Mock answer for: {prompt}"
+        is_repair = (
+            "修复下面的模型输出" in user_prompt
+            or "上一次输出未通过校验" in user_prompt
         )
 
+        if "[ALWAYS_INVALID]" in user_prompt:
+            content = "this is not json"
+
+        elif (
+            "[INVALID_JSON]" in user_prompt
+            and not is_repair
+        ):
+            content = (
+                '{"topic": "RAG", '
+                '"difficulty": "beginner"'
+            )
+
+        elif (
+            "[INVALID_SCHEMA]" in user_prompt
+            and not is_repair
+        ):
+            content = json.dumps(
+                {
+                    "topic": "RAG",
+                    "difficulty": "unknown",
+                    "keywords": [],
+                },
+                ensure_ascii=False,
+            )
+
+        elif "[FENCED_JSON]" in user_prompt:
+            payload = self._valid_payload()
+
+            content = (
+                "```json\n"
+                + json.dumps(
+                    payload,
+                    ensure_ascii=False,
+                )
+                + "\n```"
+            )
+
+        else:
+            content = json.dumps(
+                self._valid_payload(),
+                ensure_ascii=False,
+            )
+
         return LLMResponse(
-            content=answer,
+            content=content,
             model=self.model_name,
             usage=ClientTokenUsage(
-                prompt_tokens=10,
-                completion_tokens=20,
-                total_tokens=30,
+                prompt_tokens=100,
+                completion_tokens=60,
+                total_tokens=160,
             ),
             finish_reason="stop",
         )
+
+    @staticmethod
+    def _valid_payload() -> dict[str, object]:
+        return {
+            "topic": "大模型应用开发",
+            "difficulty": "beginner",
+            "keywords": [
+                "大模型",
+                "结构化输出",
+                "Python",
+            ],
+            "answer": (
+                "这是Mock客户端生成的结构化答案，"
+                "用于本地测试。"
+            ),
+        }

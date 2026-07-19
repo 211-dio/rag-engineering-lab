@@ -3,7 +3,7 @@ from typing import Protocol
 
 @dataclass(frozen=True)
 class ClientTokenUsage:
-    """Token usage returned by an LLM provider."""
+    """Provider token usage."""
 
     prompt_tokens: int = 0
     completion_tokens: int = 0
@@ -11,7 +11,7 @@ class ClientTokenUsage:
 
 @dataclass(frozen=True)
 class LLMResponse:
-    """Normalized LLM response."""
+    """Normalized provider response."""
 
     content: str
     model: str
@@ -19,7 +19,7 @@ class LLMResponse:
     finish_reason: str | None = None
 
 class LLMClient(Protocol):
-    """Common interface implemented by LLM clients."""
+    """Common interface for LLM clients."""
 
     @property
     def model_name(self) -> str:
@@ -28,8 +28,10 @@ class LLMClient(Protocol):
 
     def generate(
         self,
-        prompt: str,
+        system_prompt: str,
+        user_prompt: str,
         timeout: float,
+        json_mode: bool = False,
     ) -> LLMResponse:
-        """Generate one model response."""
+        """Generate one response."""
         ...

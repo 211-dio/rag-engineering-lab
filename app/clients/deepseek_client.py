@@ -20,7 +20,6 @@ from app.exceptions import (
     InvalidRequestClientError,
     ModelNotFoundClientError,
     PermissionDeniedClientError,
-    PermanentClientError,
     RateLimitClientError,
     TransientClientError,
 )
@@ -31,14 +30,12 @@ class DeepSeekClient:
     def __init__(
         self,
         api_key: str,
-        model_name: str = "deepseek-chat",
-        base_url: str = (
-            "https://api.deepseek.com"
-        ),
-        temperature: float = 0.7,
-        max_tokens: int = 2048,
+        model_name: str,
+        base_url: str,
+        temperature: float,
+        max_tokens: int,
     ) -> None:
-        if not api_key or not api_key.strip():
+        if not api_key.strip():
             raise ValueError(
                 "DeepSeek API key must not be empty"
             )
@@ -48,34 +45,16 @@ class DeepSeekClient:
             "deepseek-reasoner",
         }:
             raise ValueError(
-                "DeepSeek model must be "
-                "deepseek-chat or deepseek-reasoner"
-            )
-
-        if not base_url or not base_url.strip():
-            raise ValueError(
-                "DeepSeek base URL must not be empty"
-            )
-
-        if not 0 <= temperature <= 2:
-            raise ValueError(
-                "temperature must be between 0 and 2"
-            )
-
-        if not 1 <= max_tokens <= 8192:
-            raise ValueError(
-                "max_tokens must be between 1 and 8192"
+                "Unsupported DeepSeek model"
             )
 
         self._model_name = model_name
         self._temperature = temperature
         self._max_tokens = max_tokens
 
-        clean_base_url = base_url.rstrip("/")
-
         self._client = OpenAI(
             api_key=api_key.strip(),
-            base_url=clean_base_url,
+            base_url=base_url.rstrip("/"),
         )
 
     @property
@@ -84,14 +63,19 @@ class DeepSeekClient:
 
     def generate(
         self,
-        prompt: str,
+        system_prompt: str,
+        user_prompt: str,
         timeout: float,
+        json_mode: bool = False,
     ) -> LLMResponse:
-        """Generate one non-streaming DeepSeek response."""
-
-        if not prompt or not prompt.strip():
+        if not system_prompt.strip():
             raise InvalidRequestClientError(
-                "Prompt must not be empty"
+                "System prompt must not be empty"
+            )
+
+        if not user_prompt.strip():
+            raise InvalidRequestClientError(
+                "User prompt must not be empty"
             )
 
         if timeout <= 0:
@@ -99,57 +83,53 @@ class DeepSeekClient:
                 "Timeout must be greater than zero"
             )
 
-        try:
-            request_kwargs: dict[str, Any] = {
-                "model": self._model_name,
-                "messages": [
-                    {
-                        "role": "system",
-                        "content": (
-                            "You are a helpful AI assistant. "
-                            "Answer clearly and accurately."
-                        ),
-                    },
-                    {
-                        "role": "user",
-                        "content": prompt.strip(),
-                    },
-                ],
-                "max_tokens": self._max_tokens,
-                "stream": False,
-                "timeout": timeout,
+        request: dict[str, Any] = {
+            "model": self._model_name,
+            "messages": [
+                {
+                    "role": "system",
+                    "content": system_prompt,
+                },
+                {
+                    "role": "user",
+                    "content": user_prompt,
+                },
+            ],
+            "max_tokens": self._max_tokens,
+            "stream": False,
+            "timeout": timeout,
+        }
+
+        if self._model_name == "deepseek-chat":
+            request["temperature"] = (
+                self._temperature
+            )
+
+        if json_mode:
+            request["response_format"] = {
+                "type": "json_object"
             }
 
-            # 推理模型通常不建议随意调高随机性。
-            # 为了兼容不同版本的DeepSeek推理接口，
-            # 这里只给普通chat模型传temperature。
-            if self._model_name == "deepseek-chat":
-                request_kwargs["temperature"] = (
-                    self._temperature
-                )
-
+        try:
             response = (
                 self._client.chat.completions.create(
-                    **request_kwargs
+                    **request
                 )
             )
 
         except APITimeoutError as exc:
             raise ClientTimeoutError(
-                "DeepSeek request timed out after "
-                f"{timeout:.2f} seconds"
+                "DeepSeek request timed out"
             ) from exc
 
         except AuthenticationError as exc:
             raise AuthenticationClientError(
-                "DeepSeek authentication failed. "
-                "Please check DEEPSEEK_API_KEY."
+                "DeepSeek authentication failed"
             ) from exc
 
         except BadRequestError as exc:
             raise InvalidRequestClientError(
-                "DeepSeek rejected the request: "
-                f"{self._get_error_message(exc)}"
+                f"DeepSeek rejected the request: {exc}"
             ) from exc
 
         except RateLimitError as exc:
@@ -164,32 +144,8 @@ class DeepSeekClient:
             ) from exc
 
         except APIStatusError as exc:
-            self._raise_for_status_error(exc)
+            self._raise_status_error(exc)
 
-        content = self._extract_content(response)
-
-        usage = self._extract_usage(response)
-
-        finish_reason = self._extract_finish_reason(
-            response
-        )
-
-        response_model = (
-            getattr(response, "model", None)
-            or self._model_name
-        )
-
-        return LLMResponse(
-            content=content,
-            model=response_model,
-            usage=usage,
-            finish_reason=finish_reason,
-        )
-
-    @staticmethod
-    def _extract_content(
-        response: Any,
-    ) -> str:
         choices = getattr(
             response,
             "choices",
@@ -202,7 +158,6 @@ class DeepSeekClient:
             )
 
         first_choice = choices[0]
-
         message = getattr(
             first_choice,
             "message",
@@ -220,101 +175,61 @@ class DeepSeekClient:
             None,
         )
 
-        if not content or not content.strip():
-            raise TransientClientError(
-                "DeepSeek returned an empty response"
-            )
+        if content is None:
+            content = ""
 
-        return content.strip()
-
-    @staticmethod
-    def _extract_usage(
-        response: Any,
-    ) -> ClientTokenUsage:
         usage = getattr(
             response,
             "usage",
             None,
         )
 
-        if usage is None:
-            return ClientTokenUsage()
-
-        prompt_tokens = (
-            getattr(
-                usage,
-                "prompt_tokens",
-                0,
-            )
-            or 0
+        client_usage = ClientTokenUsage(
+            prompt_tokens=(
+                getattr(
+                    usage,
+                    "prompt_tokens",
+                    0,
+                )
+                or 0
+            ),
+            completion_tokens=(
+                getattr(
+                    usage,
+                    "completion_tokens",
+                    0,
+                )
+                or 0
+            ),
+            total_tokens=(
+                getattr(
+                    usage,
+                    "total_tokens",
+                    0,
+                )
+                or 0
+            ),
         )
 
-        completion_tokens = (
-            getattr(
-                usage,
-                "completion_tokens",
-                0,
-            )
-            or 0
-        )
-
-        total_tokens = (
-            getattr(
-                usage,
-                "total_tokens",
-                0,
-            )
-            or 0
-        )
-
-        return ClientTokenUsage(
-            prompt_tokens=prompt_tokens,
-            completion_tokens=completion_tokens,
-            total_tokens=total_tokens,
-        )
-
-    @staticmethod
-    def _extract_finish_reason(
-        response: Any,
-    ) -> str | None:
-        choices = getattr(
-            response,
-            "choices",
-            None,
-        )
-
-        if not choices:
-            return None
-
-        return getattr(
-            choices[0],
-            "finish_reason",
-            None,
+        return LLMResponse(
+            content=content,
+            model=(
+                getattr(response, "model", None)
+                or self._model_name
+            ),
+            usage=client_usage,
+            finish_reason=getattr(
+                first_choice,
+                "finish_reason",
+                None,
+            ),
         )
 
     @staticmethod
-    def _get_error_message(
-        exc: APIStatusError,
-    ) -> str:
-        message = getattr(
-            exc,
-            "message",
-            None,
-        )
-
-        if message:
-            return str(message)
-
-        return str(exc)
-
-    @classmethod
-    def _raise_for_status_error(
-        cls,
+    def _raise_status_error(
         exc: APIStatusError,
     ) -> None:
         status_code = exc.status_code
-
-        message = cls._get_error_message(exc)
 
         if status_code == 401:
             raise AuthenticationClientError(
@@ -323,13 +238,12 @@ class DeepSeekClient:
 
         if status_code == 403:
             raise PermissionDeniedClientError(
-                "DeepSeek API access was denied"
+                "DeepSeek permission denied"
             ) from exc
 
         if status_code == 404:
             raise ModelNotFoundClientError(
-                "DeepSeek API endpoint or model "
-                "was not found"
+                "DeepSeek endpoint or model not found"
             ) from exc
 
         if status_code == 429:
@@ -346,23 +260,17 @@ class DeepSeekClient:
             504,
         }:
             raise TransientClientError(
-                "Temporary DeepSeek service error: "
+                "Temporary DeepSeek error: "
                 f"HTTP {status_code}"
             ) from exc
 
         if 400 <= status_code < 500:
             raise InvalidRequestClientError(
-                "DeepSeek request failed: "
-                f"HTTP {status_code}, {message}"
-            ) from exc
-
-        if status_code >= 500:
-            raise TransientClientError(
-                "DeepSeek server error: "
+                "Invalid DeepSeek request: "
                 f"HTTP {status_code}"
             ) from exc
 
-        raise PermanentClientError(
-            "Unexpected DeepSeek API error: "
-            f"HTTP {status_code}, {message}"
+        raise TransientClientError(
+            "Unexpected DeepSeek server error: "
+            f"HTTP {status_code}"
         ) from exc

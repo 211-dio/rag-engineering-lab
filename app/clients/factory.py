@@ -11,7 +11,7 @@ from app.exceptions import ConfigurationError
 def create_llm_client(
     settings: Settings,
 ) -> LLMClient:
-    """Create an LLM client from settings."""
+    """Create an LLM client from configuration."""
 
     if settings.llm_provider == "mock":
         return MockLLMClient(
@@ -21,14 +21,13 @@ def create_llm_client(
     if settings.llm_provider == "deepseek":
         if not settings.deepseek_api_key:
             raise ConfigurationError(
-                "DEEPSEEK_API_KEY is required when "
-                "LLM_PROVIDER=deepseek"
+                "DEEPSEEK_API_KEY is required"
             )
 
         return DeepSeekClient(
             api_key=settings.deepseek_api_key,
-            base_url=settings.deepseek_base_url,
             model_name=settings.model_name,
+            base_url=settings.deepseek_base_url,
             temperature=settings.temperature,
             max_tokens=settings.max_tokens,
         )
