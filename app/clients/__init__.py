@@ -11,6 +11,9 @@ from app.clients.deepseek_client import (
 from app.clients.mock_client import (
     MockLLMClient,
 )
+from app.clients.openai_compatible_client import (
+    OpenAICompatibleClient,
+)
 
 __all__ = [
     "ClientTokenUsage",
@@ -18,4 +21,5 @@ __all__ = [
     "LLMClient",
     "LLMResponse",
     "MockLLMClient",
+    "OpenAICompatibleClient",
 ]

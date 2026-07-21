@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -19,7 +21,12 @@ class LLMResponse:
     finish_reason: str | None = None
 
 class LLMClient(Protocol):
-    """Common interface for LLM clients."""
+    """
+    Common interface for all LLM clients.
+
+    DeepSeek、Mock、OpenAI-compatible provider
+    都必须实现这个接口。
+    """
 
     @property
     def model_name(self) -> str:
@@ -33,5 +40,5 @@ class LLMClient(Protocol):
         timeout: float,
         json_mode: bool = False,
     ) -> LLMResponse:
-        """Generate one response."""
+        """Generate one model response."""
         ...

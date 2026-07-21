@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from typing import Any
 
 from openai import (
@@ -44,11 +46,13 @@ class OpenAICompatibleClient:
         self._model_name = model_name
 
         client_kwargs: dict[str, Any] = {
-            "api_key": api_key,
+            "api_key": api_key.strip(),
         }
 
-        if base_url:
-            client_kwargs["base_url"] = base_url
+        if base_url and base_url.strip():
+            client_kwargs["base_url"] = (
+                base_url.strip().rstrip("/")
+            )
 
         self._client = OpenAI(**client_kwargs)
 
@@ -58,12 +62,19 @@ class OpenAICompatibleClient:
 
     def generate(
         self,
-        prompt: str,
+        system_prompt: str,
+        user_prompt: str,
         timeout: float,
+        json_mode: bool = False,
     ) -> LLMResponse:
-        if not prompt.strip():
+        if not system_prompt.strip():
             raise InvalidRequestClientError(
-                "Prompt must not be empty"
+                "System prompt must not be empty"
+            )
+
+        if not user_prompt.strip():
+            raise InvalidRequestClientError(
+                "User prompt must not be empty"
             )
 
         if timeout <= 0:
@@ -71,17 +82,31 @@ class OpenAICompatibleClient:
                 "Timeout must be greater than zero"
             )
 
+        request: dict[str, Any] = {
+            "model": self._model_name,
+            "messages": [
+                {
+                    "role": "system",
+                    "content": system_prompt,
+                },
+                {
+                    "role": "user",
+                    "content": user_prompt,
+                },
+            ],
+            "stream": False,
+            "timeout": timeout,
+        }
+
+        if json_mode:
+            request["response_format"] = {
+                "type": "json_object",
+            }
+
         try:
             response = (
                 self._client.chat.completions.create(
-                    model=self._model_name,
-                    messages=[
-                        {
-                            "role": "user",
-                            "content": prompt,
-                        }
-                    ],
-                    timeout=timeout,
+                    **request
                 )
             )
 
@@ -120,59 +145,68 @@ class OpenAICompatibleClient:
                 504,
             }:
                 raise TransientClientError(
-                    f"Temporary LLM service error: "
+                    "Temporary LLM service error: "
                     f"{exc.status_code}"
                 ) from exc
 
             raise TransientClientError(
-                f"LLM service returned status "
+                "LLM service returned status "
                 f"{exc.status_code}"
             ) from exc
 
-        usage_data = response.usage
-
-        prompt_tokens = 0
-        completion_tokens = 0
-        total_tokens = 0
-
-        if usage_data is not None:
-            prompt_tokens = (
-                usage_data.prompt_tokens or 0
-            )
-            completion_tokens = (
-                usage_data.completion_tokens or 0
-            )
-            total_tokens = (
-                usage_data.total_tokens or 0
+        if not response.choices:
+            raise TransientClientError(
+                "LLM returned no choices"
             )
 
-        content = ""
-
-        if response.choices:
-            content = (
-                response.choices[0].message.content
-                or ""
-            )
+        choice = response.choices[0]
+        content = (
+            choice.message.content
+            or ""
+        )
 
         if not content.strip():
             raise InvalidRequestClientError(
                 "LLM returned an empty response"
             )
 
-        finish_reason = None
+        usage = response.usage
 
-        if response.choices:
-            finish_reason = (
-                response.choices[0].finish_reason
-            )
+        client_usage = ClientTokenUsage(
+            prompt_tokens=(
+                getattr(
+                    usage,
+                    "prompt_tokens",
+                    0,
+                )
+                or 0
+            ),
+            completion_tokens=(
+                getattr(
+                    usage,
+                    "completion_tokens",
+                    0,
+                )
+                or 0
+            ),
+            total_tokens=(
+                getattr(
+                    usage,
+                    "total_tokens",
+                    0,
+                )
+                or 0
+            ),
+        )
 
         return LLMResponse(
             content=content,
-            model=response.model or self._model_name,
-            usage=ClientTokenUsage(
-                prompt_tokens=prompt_tokens,
-                completion_tokens=completion_tokens,
-                total_tokens=total_tokens,
+            model=(
+                response.model
+                or self._model_name
             ),
-            finish_reason=finish_reason,
+            usage=client_usage,
+            finish_reason=(
+                choice.finish_reason
+            ),
         )

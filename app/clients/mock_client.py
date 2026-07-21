@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import json
 
 from app.clients.base import (
@@ -71,8 +73,8 @@ class MockLLMClient:
             )
 
         is_repair = (
-            "修复下面的模型输出" in user_prompt
-            or "上一次输出未通过校验" in user_prompt
+            "上一次输出未通过校验" in user_prompt
+            or "修复下面的模型输出" in user_prompt
         )
 
         if "[ALWAYS_INVALID]" in user_prompt:
@@ -101,12 +103,10 @@ class MockLLMClient:
             )
 
         elif "[FENCED_JSON]" in user_prompt:
-            payload = self._valid_payload()
-
             content = (
                 "```json\n"
                 + json.dumps(
-                    payload,
+                    self._valid_payload(),
                     ensure_ascii=False,
                 )
                 + "\n```"
@@ -140,7 +140,7 @@ class MockLLMClient:
                 "Python",
             ],
             "answer": (
-                "这是Mock客户端生成的结构化答案，"
+                "这是 Mock 客户端生成的结构化答案，"
                 "用于本地测试。"
             ),
         }

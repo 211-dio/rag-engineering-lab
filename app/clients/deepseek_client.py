@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from typing import Any
 
 from openai import (
@@ -24,6 +26,11 @@ from app.exceptions import (
     TransientClientError,
 )
 
+SUPPORTED_MODELS = {
+    "deepseek-chat",
+    "deepseek-reasoner",
+}
+
 class DeepSeekClient:
     """Client for the official DeepSeek API."""
 
@@ -35,17 +42,32 @@ class DeepSeekClient:
         temperature: float,
         max_tokens: int,
     ) -> None:
-        if not api_key.strip():
+        cleaned_api_key = api_key.strip()
+        cleaned_base_url = base_url.strip().rstrip("/")
+
+        if not cleaned_api_key:
             raise ValueError(
                 "DeepSeek API key must not be empty"
             )
 
-        if model_name not in {
-            "deepseek-chat",
-            "deepseek-reasoner",
-        }:
+        if model_name not in SUPPORTED_MODELS:
             raise ValueError(
                 "Unsupported DeepSeek model"
+            )
+
+        if not cleaned_base_url:
+            raise ValueError(
+                "DeepSeek base URL must not be empty"
+            )
+
+        if temperature < 0:
+            raise ValueError(
+                "temperature must not be negative"
+            )
+
+        if max_tokens <= 0:
+            raise ValueError(
+                "max_tokens must be greater than zero"
             )
 
         self._model_name = model_name
@@ -53,8 +75,8 @@ class DeepSeekClient:
         self._max_tokens = max_tokens
 
         self._client = OpenAI(
-            api_key=api_key.strip(),
-            base_url=base_url.rstrip("/"),
+            api_key=cleaned_api_key,
+            base_url=cleaned_base_url,
         )
 
     @property
@@ -68,6 +90,8 @@ class DeepSeekClient:
         timeout: float,
         json_mode: bool = False,
     ) -> LLMResponse:
+        """Generate one response from DeepSeek."""
+
         if not system_prompt.strip():
             raise InvalidRequestClientError(
                 "System prompt must not be empty"
@@ -100,14 +124,13 @@ class DeepSeekClient:
             "timeout": timeout,
         }
 
+        # deepseek-reasoner 不建议传 temperature。
         if self._model_name == "deepseek-chat":
-            request["temperature"] = (
-                self._temperature
-            )
+            request["temperature"] = self._temperature
 
         if json_mode:
             request["response_format"] = {
-                "type": "json_object"
+                "type": "json_object",
             }
 
         try:
@@ -146,11 +169,7 @@ class DeepSeekClient:
         except APIStatusError as exc:
             self._raise_status_error(exc)
 
-        choices = getattr(
-            response,
-            "choices",
-            None,
-        )
+        choices = getattr(response, "choices", None)
 
         if not choices:
             raise TransientClientError(
@@ -158,6 +177,7 @@ class DeepSeekClient:
             )
 
         first_choice = choices[0]
+
         message = getattr(
             first_choice,
             "message",
@@ -173,18 +193,41 @@ class DeepSeekClient:
             message,
             "content",
             None,
+        ) or ""
+
+        if not content.strip():
+            raise TransientClientError(
+                "DeepSeek returned empty content"
+            )
+
+        usage = self._normalize_usage(
+            getattr(response, "usage", None)
         )
 
-        if content is None:
-            content = ""
-
-        usage = getattr(
-            response,
-            "usage",
-            None,
+        return LLMResponse(
+            content=content,
+            model=(
+                getattr(response, "model", None)
+                or self._model_name
+            ),
+            usage=usage,
+            finish_reason=getattr(
+                first_choice,
+                "finish_reason",
+                None,
+            ),
         )
 
-        client_usage = ClientTokenUsage(
+    @staticmethod
+    def _normalize_usage(
+        usage: Any,
+    ) -> ClientTokenUsage:
+        """Normalize provider usage into project format."""
+
+        if usage is None:
+            return ClientTokenUsage()
+
+        return ClientTokenUsage(
             prompt_tokens=(
                 getattr(
                     usage,
@@ -208,20 +251,6 @@ class DeepSeekClient:
                     0,
                 )
                 or 0
-            ),
-        )
-
-        return LLMResponse(
-            content=content,
-            model=(
-                getattr(response, "model", None)
-                or self._model_name
-            ),
-            usage=client_usage,
-            finish_reason=getattr(
-                first_choice,
-                "finish_reason",
-                None,
             ),
         )
 
