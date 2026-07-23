@@ -7,6 +7,8 @@ from app.rag.schemas import Document
 SUPPORTED_SUFFIXES = {".txt", ".md"}
 
 def build_document_id(path: Path) -> str:
+    """Build a stable ID from the absolute file path."""
+
     normalized = str(path.resolve()).encode("utf-8")
     return hashlib.sha256(normalized).hexdigest()[:16]
 
@@ -19,7 +21,9 @@ def load_text_document(path: Path) -> Document:
         )
 
     try:
-        content = path.read_text(encoding="utf-8").strip()
+        content = path.read_text(
+            encoding="utf-8"
+        ).strip()
     except OSError as exc:
         raise InputFileError(
             f"Unable to read document: {path}"
@@ -41,11 +45,16 @@ def load_text_document(path: Path) -> Document:
     )
 
 def load_documents(directory: Path) -> list[Document]:
-    """Load all supported documents in one directory."""
+    """Load all supported documents recursively."""
 
-    if not directory.exists() or not directory.is_dir():
+    if not directory.exists():
         raise InputFileError(
-            f"Knowledge directory is invalid: {directory}"
+            f"Knowledge directory does not exist: {directory}"
+        )
+
+    if not directory.is_dir():
+        raise InputFileError(
+            f"Knowledge path is not a directory: {directory}"
         )
 
     paths = sorted(
@@ -60,4 +69,7 @@ def load_documents(directory: Path) -> list[Document]:
             f"No supported documents found: {directory}"
         )
 
-    return [load_text_document(path) for path in paths]
+    return [
+        load_text_document(path)
+        for path in paths
+    ]

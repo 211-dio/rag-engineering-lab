@@ -27,3 +27,6 @@ data/indexes/
 
 # Generated raw results
 data/results/*.json
+
+data/indexes/
+data/evaluation/generated/
