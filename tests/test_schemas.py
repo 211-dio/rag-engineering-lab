@@ -12,6 +12,7 @@ from app.schemas import (
     TokenUsage,
 )
 
+
 def create_analysis() -> QuestionAnalysis:
     """Create one valid structured answer."""
 
@@ -24,6 +25,7 @@ def create_analysis() -> QuestionAnalysis:
         ],
         answer="RAG是检索增强生成。",
     )
+
 
 def create_summary() -> EvaluationSummary:
     """Create one valid evaluation summary."""
@@ -45,6 +47,7 @@ def create_summary() -> EvaluationSummary:
         total_tokens=30,
     )
 
+
 def test_question_is_valid() -> None:
     question = Question(
         id="q001",
@@ -53,6 +56,7 @@ def test_question_is_valid() -> None:
 
     assert question.id == "q001"
     assert question.question == "什么是RAG？"
+
 
 def test_question_strips_whitespace() -> None:
     question = Question(
@@ -63,12 +67,14 @@ def test_question_strips_whitespace() -> None:
     assert question.id == "q001"
     assert question.question == "什么是RAG？"
 
+
 def test_empty_question_id_is_rejected() -> None:
     with pytest.raises(ValidationError):
         Question(
             id="",
             question="什么是RAG？",
         )
+
 
 def test_empty_question_content_is_rejected() -> None:
     with pytest.raises(ValidationError):
@@ -77,15 +83,13 @@ def test_empty_question_content_is_rejected() -> None:
             question="   ",
         )
 
+
 def test_question_analysis_is_valid() -> None:
     analysis = create_analysis()
 
     assert analysis.topic == "RAG"
 
-    assert (
-        analysis.difficulty
-        == Difficulty.BEGINNER
-    )
+    assert analysis.difficulty == Difficulty.BEGINNER
 
     assert analysis.keywords == [
         "检索",
@@ -93,6 +97,7 @@ def test_question_analysis_is_valid() -> None:
     ]
 
     assert analysis.answer
+
 
 def test_invalid_difficulty_is_rejected() -> None:
     with pytest.raises(ValidationError):
@@ -103,6 +108,7 @@ def test_invalid_difficulty_is_rejected() -> None:
             answer="测试答案",
         )
 
+
 def test_empty_topic_is_rejected() -> None:
     with pytest.raises(ValidationError):
         QuestionAnalysis(
@@ -111,6 +117,7 @@ def test_empty_topic_is_rejected() -> None:
             keywords=["检索"],
             answer="测试答案",
         )
+
 
 def test_empty_answer_is_rejected() -> None:
     with pytest.raises(ValidationError):
@@ -121,6 +128,7 @@ def test_empty_answer_is_rejected() -> None:
             answer="   ",
         )
 
+
 def test_empty_keywords_are_rejected() -> None:
     with pytest.raises(ValidationError):
         QuestionAnalysis(
@@ -129,6 +137,7 @@ def test_empty_keywords_are_rejected() -> None:
             keywords=[],
             answer="测试答案",
         )
+
 
 def test_blank_keywords_are_rejected() -> None:
     with pytest.raises(ValidationError):
@@ -141,6 +150,7 @@ def test_blank_keywords_are_rejected() -> None:
             ],
             answer="测试答案",
         )
+
 
 def test_duplicate_keywords_are_removed() -> None:
     analysis = QuestionAnalysis(
@@ -160,6 +170,7 @@ def test_duplicate_keywords_are_removed() -> None:
         "检索",
     ]
 
+
 def test_extra_analysis_field_is_rejected() -> None:
     with pytest.raises(ValidationError):
         QuestionAnalysis.model_validate(
@@ -172,12 +183,14 @@ def test_extra_analysis_field_is_rejected() -> None:
             }
         )
 
+
 def test_default_token_usage_is_zero() -> None:
     usage = TokenUsage()
 
     assert usage.prompt_tokens == 0
     assert usage.completion_tokens == 0
     assert usage.total_tokens == 0
+
 
 def test_negative_token_usage_is_rejected() -> None:
     with pytest.raises(ValidationError):
@@ -186,6 +199,7 @@ def test_negative_token_usage_is_rejected() -> None:
             completion_tokens=0,
             total_tokens=0,
         )
+
 
 def test_token_usage_can_be_added() -> None:
     first = TokenUsage(
@@ -205,6 +219,7 @@ def test_token_usage_can_be_added() -> None:
     assert total.prompt_tokens == 15
     assert total.completion_tokens == 27
     assert total.total_tokens == 42
+
 
 def test_success_result_is_valid() -> None:
     result = GenerationResult(
@@ -231,6 +246,7 @@ def test_success_result_is_valid() -> None:
     assert result.parsed_answer is not None
     assert result.error is None
 
+
 def test_success_result_requires_parsed_answer() -> None:
     with pytest.raises(ValidationError):
         GenerationResult(
@@ -247,6 +263,7 @@ def test_success_result_requires_parsed_answer() -> None:
             latency_ms=100.0,
         )
 
+
 def test_success_result_cannot_have_error() -> None:
     with pytest.raises(ValidationError):
         GenerationResult(
@@ -262,6 +279,7 @@ def test_success_result_cannot_have_error() -> None:
             latency_ms=100.0,
             error="不应该存在的错误",
         )
+
 
 def test_failed_result_is_valid() -> None:
     result = GenerationResult(
@@ -284,6 +302,7 @@ def test_failed_result_is_valid() -> None:
     assert result.parsed_answer is None
     assert result.error == "Invalid JSON"
 
+
 def test_failed_result_requires_error() -> None:
     with pytest.raises(ValidationError):
         GenerationResult(
@@ -300,6 +319,7 @@ def test_failed_result_requires_error() -> None:
             error=None,
         )
 
+
 def test_network_attempts_must_be_positive() -> None:
     with pytest.raises(ValidationError):
         GenerationResult(
@@ -314,6 +334,7 @@ def test_network_attempts_must_be_positive() -> None:
             latency_ms=100.0,
             error="测试错误",
         )
+
 
 def test_negative_latency_is_rejected() -> None:
     with pytest.raises(ValidationError):
@@ -330,6 +351,7 @@ def test_negative_latency_is_rejected() -> None:
             error="测试错误",
         )
 
+
 def test_evaluation_summary_is_valid() -> None:
     summary = create_summary()
 
@@ -337,6 +359,7 @@ def test_evaluation_summary_is_valid() -> None:
     assert summary.success == 1
     assert summary.failed == 0
     assert summary.success_rate == 1.0
+
 
 def test_invalid_success_rate_is_rejected() -> None:
     with pytest.raises(ValidationError):
@@ -356,6 +379,7 @@ def test_invalid_success_rate_is_rejected() -> None:
             average_total_tokens=30.0,
             total_tokens=30,
         )
+
 
 def test_batch_output_is_valid() -> None:
     result = GenerationResult(

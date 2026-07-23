@@ -8,6 +8,7 @@ from app.clients.mock_client import (
 from app.config import Settings
 from app.exceptions import ConfigurationError
 
+
 def create_llm_client(
     settings: Settings,
 ) -> LLMClient:
@@ -20,9 +21,7 @@ def create_llm_client(
 
     if settings.llm_provider == "deepseek":
         if not settings.deepseek_api_key:
-            raise ConfigurationError(
-                "DEEPSEEK_API_KEY is required"
-            )
+            raise ConfigurationError("DEEPSEEK_API_KEY is required")
 
         return DeepSeekClient(
             api_key=settings.deepseek_api_key,
@@ -32,7 +31,4 @@ def create_llm_client(
             max_tokens=settings.max_tokens,
         )
 
-    raise ConfigurationError(
-        "Unsupported LLM provider: "
-        f"{settings.llm_provider}"
-    )
+    raise ConfigurationError(f"Unsupported LLM provider: {settings.llm_provider}")

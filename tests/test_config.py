@@ -3,6 +3,7 @@ from pydantic import ValidationError
 
 from app.config import Settings
 
+
 def test_mock_settings_are_valid() -> None:
     settings = Settings(
         llm_provider="mock",
@@ -12,6 +13,7 @@ def test_mock_settings_are_valid() -> None:
 
     assert settings.llm_provider == "mock"
 
+
 def test_deepseek_settings_are_valid() -> None:
     settings = Settings(
         llm_provider="deepseek",
@@ -20,10 +22,8 @@ def test_deepseek_settings_are_valid() -> None:
         _env_file=None,
     )
 
-    assert (
-        settings.model_name
-        == "deepseek-chat"
-    )
+    assert settings.model_name == "deepseek-chat"
+
 
 def test_deepseek_requires_api_key() -> None:
     with pytest.raises(ValidationError):
@@ -34,6 +34,7 @@ def test_deepseek_requires_api_key() -> None:
             _env_file=None,
         )
 
+
 def test_deepseek_rejects_invalid_model() -> None:
     with pytest.raises(ValidationError):
         Settings(
@@ -43,6 +44,7 @@ def test_deepseek_rejects_invalid_model() -> None:
             _env_file=None,
         )
 
+
 def test_invalid_timeout_is_rejected() -> None:
     with pytest.raises(ValidationError):
         Settings(
@@ -51,6 +53,7 @@ def test_invalid_timeout_is_rejected() -> None:
             request_timeout=0,
             _env_file=None,
         )
+
 
 def test_invalid_retry_delay_is_rejected() -> None:
     with pytest.raises(ValidationError):

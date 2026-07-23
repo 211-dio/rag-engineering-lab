@@ -14,58 +14,40 @@ from app.schemas import (
     Question,
 )
 
+
 def load_questions(
     path: Path,
 ) -> list[Question]:
     """Load and validate questions from JSON."""
 
     try:
-        text = path.read_text(
-            encoding="utf-8"
-        )
+        text = path.read_text(encoding="utf-8")
     except OSError as exc:
-        raise InputFileError(
-            f"Unable to read input file: {path}"
-        ) from exc
+        raise InputFileError(f"Unable to read input file: {path}") from exc
 
     try:
         payload: Any = json.loads(text)
     except json.JSONDecodeError as exc:
-        raise InputValidationError(
-            f"Input file is not valid JSON: {exc}"
-        ) from exc
+        raise InputValidationError(f"Input file is not valid JSON: {exc}") from exc
 
     if not isinstance(payload, list):
-        raise InputValidationError(
-            "Input JSON root must be a list"
-        )
+        raise InputValidationError("Input JSON root must be a list")
 
     try:
-        questions = [
-            Question.model_validate(item)
-            for item in payload
-        ]
+        questions = [Question.model_validate(item) for item in payload]
     except ValidationError as exc:
-        raise InputValidationError(
-            f"Question validation failed: {exc}"
-        ) from exc
+        raise InputValidationError(f"Question validation failed: {exc}") from exc
 
     if not questions:
-        raise InputValidationError(
-            "Input question list must not be empty"
-        )
+        raise InputValidationError("Input question list must not be empty")
 
-    ids = [
-        question.id
-        for question in questions
-    ]
+    ids = [question.id for question in questions]
 
     if len(ids) != len(set(ids)):
-        raise InputValidationError(
-            "Question IDs must be unique"
-        )
+        raise InputValidationError("Question IDs must be unique")
 
     return questions
+
 
 def save_batch_output(
     path: Path,
@@ -87,6 +69,4 @@ def save_batch_output(
         )
 
     except OSError as exc:
-        raise ResultWriteError(
-            f"Unable to write result file: {path}"
-        ) from exc
+        raise ResultWriteError(f"Unable to write result file: {path}") from exc

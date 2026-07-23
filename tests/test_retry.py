@@ -7,6 +7,7 @@ from app.exceptions import (
 )
 from app.retry import call_with_retry
 
+
 def test_first_attempt_success() -> None:
     result, attempts = call_with_retry(
         operation=lambda: "ok",
@@ -19,6 +20,7 @@ def test_first_attempt_success() -> None:
     assert result == "ok"
     assert attempts == 1
 
+
 def test_transient_failure_then_success() -> None:
     calls = 0
     sleep_calls: list[float] = []
@@ -28,9 +30,7 @@ def test_transient_failure_then_success() -> None:
         calls += 1
 
         if calls < 3:
-            raise TransientClientError(
-                "temporary"
-            )
+            raise TransientClientError("temporary")
 
         return "ok"
 
@@ -47,14 +47,11 @@ def test_transient_failure_then_success() -> None:
     assert attempts == 3
     assert sleep_calls == [0.5, 1.0]
 
+
 def test_retry_exhausted() -> None:
-    with pytest.raises(
-        RetryExhaustedError
-    ) as error:
+    with pytest.raises(RetryExhaustedError) as error:
         call_with_retry(
-            operation=lambda: (
-                _raise_transient()
-            ),
+            operation=lambda: _raise_transient(),
             max_retries=2,
             base_delay=0,
             max_delay=1,
@@ -64,6 +61,7 @@ def test_retry_exhausted() -> None:
 
     assert error.value.attempts == 3
 
+
 def test_permanent_error_is_not_retried() -> None:
     calls = 0
 
@@ -71,13 +69,9 @@ def test_permanent_error_is_not_retried() -> None:
         nonlocal calls
         calls += 1
 
-        raise PermanentClientError(
-            "permanent"
-        )
+        raise PermanentClientError("permanent")
 
-    with pytest.raises(
-        PermanentClientError
-    ):
+    with pytest.raises(PermanentClientError):
         call_with_retry(
             operation=operation,
             max_retries=3,
@@ -87,6 +81,7 @@ def test_permanent_error_is_not_retried() -> None:
         )
 
     assert calls == 1
+
 
 def _raise_transient() -> None:
     raise TransientClientError("temporary")

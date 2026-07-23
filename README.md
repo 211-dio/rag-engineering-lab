@@ -91,3 +91,24 @@ deepseek-chat 的延迟和 Token 用量更低，因此更适合作为默认模�
 python -m scripts.compare_models `
   data\results\structured_results_20260721_123308.json `
   data\results\structured_results_20260721_124747.json
+```
+
+## 批量评测与报告生成
+
+### 运行评测
+
+```bash
+python -m app.main
+```
+
+## 并发批量评测
+
+项目支持通过线程池并发执行大模型评测请求。
+
+### 配置
+
+在 `.env` 中设置：
+
+```dotenv
+MAX_CONCURRENCY=4
+```

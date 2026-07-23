@@ -13,14 +13,13 @@ logger = logging.getLogger(__name__)
 
 T = TypeVar("T")
 
+
 def call_with_retry(
     operation: Callable[[], T],
     max_retries: int,
     base_delay: float,
     max_delay: float,
-    sleep_func: Callable[[float], None] = (
-        time.sleep
-    ),
+    sleep_func: Callable[[float], None] = (time.sleep),
     random_func: Callable[
         [float, float],
         float,
@@ -29,19 +28,13 @@ def call_with_retry(
     """Execute an operation with bounded retry."""
 
     if max_retries < 0:
-        raise ValueError(
-            "max_retries must not be negative"
-        )
+        raise ValueError("max_retries must not be negative")
 
     if base_delay < 0:
-        raise ValueError(
-            "base_delay must not be negative"
-        )
+        raise ValueError("base_delay must not be negative")
 
     if max_delay <= 0:
-        raise ValueError(
-            "max_delay must be greater than zero"
-        )
+        raise ValueError("max_delay must be greater than zero")
 
     max_attempts = max_retries + 1
 
@@ -52,18 +45,12 @@ def call_with_retry(
         except RetryableClientError as exc:
             if attempt >= max_attempts:
                 raise RetryExhaustedError(
-                    message=(
-                        "LLM request failed after "
-                        f"{attempt} attempts: {exc}"
-                    ),
+                    message=(f"LLM request failed after {attempt} attempts: {exc}"),
                     attempts=attempt,
                     last_error=exc,
                 ) from exc
 
-            exponential_delay = (
-                base_delay
-                * (2 ** (attempt - 1))
-            )
+            exponential_delay = base_delay * (2 ** (attempt - 1))
 
             bounded_delay = min(
                 exponential_delay,
@@ -75,9 +62,7 @@ def call_with_retry(
                 bounded_delay * 0.2,
             )
 
-            sleep_seconds = (
-                bounded_delay + jitter
-            )
+            sleep_seconds = bounded_delay + jitter
 
             logger.warning(
                 (
@@ -93,6 +78,4 @@ def call_with_retry(
 
             sleep_func(sleep_seconds)
 
-    raise RuntimeError(
-        "Retry loop ended unexpectedly"
-    )
+    raise RuntimeError("Retry loop ended unexpectedly")

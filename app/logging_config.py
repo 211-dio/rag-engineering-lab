@@ -1,6 +1,7 @@
 import logging
 from pathlib import Path
 
+
 def setup_logging(
     log_level: str,
     log_dir: Path,
@@ -13,10 +14,7 @@ def setup_logging(
     )
 
     formatter = logging.Formatter(
-        (
-            "%(asctime)s | %(levelname)s | "
-            "%(name)s | %(message)s"
-        )
+        ("%(asctime)s | %(levelname)s | %(name)s | %(message)s")
     )
 
     console_handler = logging.StreamHandler()

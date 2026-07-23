@@ -31,6 +31,7 @@ SUPPORTED_MODELS = {
     "deepseek-reasoner",
 }
 
+
 class DeepSeekClient:
     """Client for the official DeepSeek API."""
 
@@ -46,29 +47,19 @@ class DeepSeekClient:
         cleaned_base_url = base_url.strip().rstrip("/")
 
         if not cleaned_api_key:
-            raise ValueError(
-                "DeepSeek API key must not be empty"
-            )
+            raise ValueError("DeepSeek API key must not be empty")
 
         if model_name not in SUPPORTED_MODELS:
-            raise ValueError(
-                "Unsupported DeepSeek model"
-            )
+            raise ValueError("Unsupported DeepSeek model")
 
         if not cleaned_base_url:
-            raise ValueError(
-                "DeepSeek base URL must not be empty"
-            )
+            raise ValueError("DeepSeek base URL must not be empty")
 
         if temperature < 0:
-            raise ValueError(
-                "temperature must not be negative"
-            )
+            raise ValueError("temperature must not be negative")
 
         if max_tokens <= 0:
-            raise ValueError(
-                "max_tokens must be greater than zero"
-            )
+            raise ValueError("max_tokens must be greater than zero")
 
         self._model_name = model_name
         self._temperature = temperature
@@ -93,19 +84,13 @@ class DeepSeekClient:
         """Generate one response from DeepSeek."""
 
         if not system_prompt.strip():
-            raise InvalidRequestClientError(
-                "System prompt must not be empty"
-            )
+            raise InvalidRequestClientError("System prompt must not be empty")
 
         if not user_prompt.strip():
-            raise InvalidRequestClientError(
-                "User prompt must not be empty"
-            )
+            raise InvalidRequestClientError("User prompt must not be empty")
 
         if timeout <= 0:
-            raise InvalidRequestClientError(
-                "Timeout must be greater than zero"
-            )
+            raise InvalidRequestClientError("Timeout must be greater than zero")
 
         request: dict[str, Any] = {
             "model": self._model_name,
@@ -134,21 +119,13 @@ class DeepSeekClient:
             }
 
         try:
-            response = (
-                self._client.chat.completions.create(
-                    **request
-                )
-            )
+            response = self._client.chat.completions.create(**request)
 
         except APITimeoutError as exc:
-            raise ClientTimeoutError(
-                "DeepSeek request timed out"
-            ) from exc
+            raise ClientTimeoutError("DeepSeek request timed out") from exc
 
         except AuthenticationError as exc:
-            raise AuthenticationClientError(
-                "DeepSeek authentication failed"
-            ) from exc
+            raise AuthenticationClientError("DeepSeek authentication failed") from exc
 
         except BadRequestError as exc:
             raise InvalidRequestClientError(
@@ -157,14 +134,11 @@ class DeepSeekClient:
 
         except RateLimitError as exc:
             raise RateLimitClientError(
-                "DeepSeek rate limit exceeded or "
-                "account balance is insufficient"
+                "DeepSeek rate limit exceeded or account balance is insufficient"
             ) from exc
 
         except APIConnectionError as exc:
-            raise TransientClientError(
-                "Unable to connect to DeepSeek API"
-            ) from exc
+            raise TransientClientError("Unable to connect to DeepSeek API") from exc
 
         except APIStatusError as exc:
             self._raise_status_error(exc)
@@ -172,9 +146,7 @@ class DeepSeekClient:
         choices = getattr(response, "choices", None)
 
         if not choices:
-            raise TransientClientError(
-                "DeepSeek returned no choices"
-            )
+            raise TransientClientError("DeepSeek returned no choices")
 
         first_choice = choices[0]
 
@@ -185,31 +157,25 @@ class DeepSeekClient:
         )
 
         if message is None:
-            raise TransientClientError(
-                "DeepSeek returned no message"
-            )
+            raise TransientClientError("DeepSeek returned no message")
 
-        content = getattr(
-            message,
-            "content",
-            None,
-        ) or ""
+        content = (
+            getattr(
+                message,
+                "content",
+                None,
+            )
+            or ""
+        )
 
         if not content.strip():
-            raise TransientClientError(
-                "DeepSeek returned empty content"
-            )
+            raise TransientClientError("DeepSeek returned empty content")
 
-        usage = self._normalize_usage(
-            getattr(response, "usage", None)
-        )
+        usage = self._normalize_usage(getattr(response, "usage", None))
 
         return LLMResponse(
             content=content,
-            model=(
-                getattr(response, "model", None)
-                or self._model_name
-            ),
+            model=(getattr(response, "model", None) or self._model_name),
             usage=usage,
             finish_reason=getattr(
                 first_choice,
@@ -261,14 +227,10 @@ class DeepSeekClient:
         status_code = exc.status_code
 
         if status_code == 401:
-            raise AuthenticationClientError(
-                "DeepSeek authentication failed"
-            ) from exc
+            raise AuthenticationClientError("DeepSeek authentication failed") from exc
 
         if status_code == 403:
-            raise PermissionDeniedClientError(
-                "DeepSeek permission denied"
-            ) from exc
+            raise PermissionDeniedClientError("DeepSeek permission denied") from exc
 
         if status_code == 404:
             raise ModelNotFoundClientError(
@@ -276,9 +238,7 @@ class DeepSeekClient:
             ) from exc
 
         if status_code == 429:
-            raise RateLimitClientError(
-                "DeepSeek rate limit exceeded"
-            ) from exc
+            raise RateLimitClientError("DeepSeek rate limit exceeded") from exc
 
         if status_code in {
             408,
@@ -289,17 +249,14 @@ class DeepSeekClient:
             504,
         }:
             raise TransientClientError(
-                "Temporary DeepSeek error: "
-                f"HTTP {status_code}"
+                f"Temporary DeepSeek error: HTTP {status_code}"
             ) from exc
 
         if 400 <= status_code < 500:
             raise InvalidRequestClientError(
-                "Invalid DeepSeek request: "
-                f"HTTP {status_code}"
+                f"Invalid DeepSeek request: HTTP {status_code}"
             ) from exc
 
         raise TransientClientError(
-            "Unexpected DeepSeek server error: "
-            f"HTTP {status_code}"
+            f"Unexpected DeepSeek server error: HTTP {status_code}"
         ) from exc

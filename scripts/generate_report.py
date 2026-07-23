@@ -6,69 +6,31 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-
-DEFAULT_OUTPUT_PATH = (
-    PROJECT_ROOT
-    / "data"
-    / "reports"
-    / "day5_evaluation_report.md"
-)
-
-def resolve_project_path(path: Path) -> Path:
-    """
-    Resolve a path against the project root.
-
-    Absolute paths are returned unchanged.
-    Relative paths are interpreted relative to the
-    project root instead of the current terminal directory.
-    """
-
-    if path.is_absolute():
-        return path
-
-    return PROJECT_ROOT / path
-
 def load_result_file(
     input_path: Path,
 ) -> dict[str, Any]:
-    """读取结构化评测 JSON 结果文件。"""
+    """读取并校验结构化结果 JSON 文件。"""
 
-    resolved_input_path = resolve_project_path(
-        input_path
-    )
-
-    if not resolved_input_path.exists():
+    if not input_path.exists():
         raise FileNotFoundError(
-            "结果文件不存在："
-            f"{resolved_input_path}"
+            f"结果文件不存在：{input_path}"
         )
 
-    if not resolved_input_path.is_file():
+    if not input_path.is_file():
         raise ValueError(
-            "结果文件路径不是文件："
-            f"{resolved_input_path}"
+            f"输入路径不是文件：{input_path}"
         )
 
     try:
-        with resolved_input_path.open(
+        with input_path.open(
             "r",
             encoding="utf-8",
         ) as file:
-            data: Any = json.load(file)
+            data = json.load(file)
 
     except json.JSONDecodeError as exc:
         raise ValueError(
-            "结果文件不是合法 JSON："
-            f"{exc.msg}，"
-            f"第 {exc.lineno} 行，"
-            f"第 {exc.colno} 列"
-        ) from exc
-
-    except OSError as exc:
-        raise OSError(
-            "无法读取结果文件："
-            f"{resolved_input_path}"
+            f"结果文件不是合法 JSON：{exc}"
         ) from exc
 
     if not isinstance(data, dict):
@@ -88,14 +50,14 @@ def load_result_file(
 
     if not isinstance(data["results"], list):
         raise ValueError(
-            "results 字段必须是数组"
+            "results 字段必须是列表"
         )
 
     return data
 
 def get_number(
     value: Any,
-    default: float = 0,
+    default: float = 0.0,
 ) -> float:
     """安全读取数字字段。"""
 
@@ -110,7 +72,13 @@ def get_number(
 def format_percentage(
     value: Any,
 ) -> str:
-    """将 0.0～1.0 的数值格式化为百分比。"""
+    """
+    将比例或百分数格式化为百分比。
+
+    例如：
+        0.5 -> 50.00%
+        50 -> 50.00%
+    """
 
     number = get_number(value)
 
@@ -121,13 +89,13 @@ def format_percentage(
 
 def format_number(
     value: Any,
-    default: float = 0,
+    default: float = 0.0,
 ) -> str:
-    """格式化普通统计数字。"""
+    """格式化统计数字。"""
 
     number = get_number(
         value,
-        default,
+        default=default,
     )
 
     if number.is_integer():
@@ -138,33 +106,39 @@ def format_number(
 def escape_markdown_text(
     value: Any,
 ) -> str:
-    """避免文本破坏 Markdown 表格结构。"""
+    """转义 Markdown 表格中的特殊字符。"""
 
-    text = (
-        ""
-        if value is None
-        else str(value)
-    )
+    if value is None:
+        return ""
+
+    text = str(value)
 
     return (
-        text
-        .replace("\\", "\\\\")
+        text.replace("\\", "\\\\")
         .replace("|", "\\|")
-        .replace("\r", " ")
         .replace("\n", " ")
+        .replace("\r", " ")
     )
+
+def get_dict(
+    value: Any,
+) -> dict[str, Any]:
+    """如果 value 是字典则返回，否则返回空字典。"""
+
+    if isinstance(value, dict):
+        return value
+
+    return {}
 
 def summarize_status(
     results: list[Any],
 ) -> dict[str, int]:
-    """根据明细结果重新计算基础指标。"""
+    """根据明细结果重新统计状态指标。"""
 
     success = 0
     failed = 0
-
     json_parse_success = 0
     schema_success = 0
-
     repair_used = 0
     repair_success = 0
 
@@ -189,7 +163,7 @@ def summarize_status(
 
         repair_attempts = get_number(
             item.get("repair_attempts"),
-            0,
+            default=0,
         )
 
         if repair_attempts > 0:
@@ -209,59 +183,117 @@ def summarize_status(
         "repair_success": repair_success,
     }
 
+def calculate_result_latency(
+    results: list[Any],
+) -> float:
+    """根据明细结果计算平均问题延迟。"""
+
+    latencies: list[float] = []
+
+    for item in results:
+        if not isinstance(item, dict):
+            continue
+
+        latency = get_number(
+            item.get("latency_ms"),
+            default=0,
+        )
+
+        if latency >= 0:
+            latencies.append(latency)
+
+    if not latencies:
+        return 0.0
+
+    return sum(latencies) / len(latencies)
+
+def calculate_result_tokens(
+    results: list[Any],
+) -> tuple[float, float]:
+    """
+    根据明细结果计算 Token 指标。
+
+    Returns:
+        average_total_tokens, total_tokens
+    """
+
+    token_values: list[float] = []
+
+    for item in results:
+        if not isinstance(item, dict):
+            continue
+
+        usage = get_dict(
+            item.get("usage")
+        )
+
+        total_tokens = get_number(
+            usage.get("total_tokens"),
+            default=0,
+        )
+
+        if total_tokens >= 0:
+            token_values.append(total_tokens)
+
+    if not token_values:
+        return 0.0, 0.0
+
+    total = sum(token_values)
+    average = total / len(token_values)
+
+    return average, total
+
 def build_report(
     data: dict[str, Any],
     source_name: str,
 ) -> str:
-    """根据评测 JSON 构建 Markdown 报告。"""
+    """根据结构化结果 JSON 生成 Markdown 评测报告。"""
 
-    summary = data.get(
+    raw_summary = data.get(
         "summary",
         {},
     )
 
-    results = data.get(
+    summary = get_dict(raw_summary)
+
+    raw_results = data.get(
         "results",
         [],
     )
 
-    if not isinstance(summary, dict):
-        summary = {}
-
-    if not isinstance(results, list):
-        results = []
-
-    normalized = summarize_status(
-        results
+    results = (
+        raw_results
+        if isinstance(raw_results, list)
+        else []
     )
+
+    normalized = summarize_status(results)
 
     total = int(
         get_number(
             summary.get("total"),
-            len(results),
+            default=len(results),
         )
     )
 
     success = int(
         get_number(
             summary.get("success"),
-            normalized["success"],
+            default=normalized["success"],
         )
     )
 
     failed = int(
         get_number(
             summary.get("failed"),
-            normalized["failed"],
+            default=normalized["failed"],
         )
     )
 
     json_parse_success = int(
         get_number(
-            summary.get(
-                "json_parse_success"
-            ),
-            normalized[
+            summary.get("json_parse_success"),
+            default=normalized[
                 "json_parse_success"
             ],
         )
@@ -269,62 +301,118 @@ def build_report(
 
     schema_success = int(
         get_number(
-            summary.get(
-                "schema_success"
-            ),
-            normalized[
-                "schema_success"
-            ],
+            summary.get("schema_success"),
+            default=normalized["schema_success"],
         )
     )
 
     repair_used = int(
         get_number(
             summary.get("repair_used"),
-            normalized["repair_used"],
+            default=normalized["repair_used"],
         )
     )
 
     repair_success = int(
         get_number(
             summary.get("repair_success"),
-            normalized[
+            default=normalized[
                 "repair_success"
             ],
         )
     )
 
-    success_rate = summary.get(
-        "success_rate",
-        success / total
-        if total
-        else 0,
-    )
-
-    json_parse_success_rate = (
+    success_rate = get_number(
         summary.get(
-            "json_parse_success_rate",
-            json_parse_success / total
-            if total
-            else 0,
+            "success_rate",
+            success / total if total else 0.0,
         )
     )
 
-    schema_success_rate = summary.get(
-        "schema_success_rate",
-        schema_success / total
-        if total
-        else 0,
+    json_parse_success_rate = get_number(
+        summary.get(
+            "json_parse_success_rate",
+            (
+                json_parse_success / total
+                if total
+                else 0.0
+            ),
+        )
     )
 
-    repair_success_rate = summary.get(
-        "repair_success_rate",
-        (
-            repair_success / repair_used
-            if repair_used
-            else 0
-        ),
+    schema_success_rate = get_number(
+        summary.get(
+            "schema_success_rate",
+            (
+                schema_success / total
+                if total
+                else 0.0
+            ),
+        )
     )
+
+    repair_success_rate = get_number(
+        summary.get(
+            "repair_success_rate",
+            (
+                repair_success / repair_used
+                if repair_used
+                else 0.0
+            ),
+        )
+    )
+
+    calculated_average_latency = (
+        calculate_result_latency(results)
+    )
+
+    average_latency_ms = get_number(
+        summary.get(
+            "average_latency_ms",
+            calculated_average_latency,
+        ),
+        default=calculated_average_latency,
+    )
+
+    (
+        calculated_average_tokens,
+        calculated_total_tokens,
+    ) = calculate_result_tokens(results)
+
+    average_total_tokens = get_number(
+        summary.get(
+            "average_total_tokens",
+            calculated_average_tokens,
+        ),
+        default=calculated_average_tokens,
+    )
+
+    total_tokens = get_number(
+        summary.get(
+            "total_tokens",
+            calculated_total_tokens,
+        ),
+        default=calculated_total_tokens,
+    )
+
+    batch_latency_ms = get_number(
+        summary.get("batch_latency_ms"),
+        default=0,
+    )
+
+    throughput_per_second = get_number(
+        summary.get("throughput_per_second"),
+        default=0,
+    )
+
+    if (
+        throughput_per_second == 0
+        and batch_latency_ms > 0
+        and total > 0
+    ):
+        throughput_per_second = (
+            total / (batch_latency_ms / 1000)
+        )
 
     generated_at = data.get(
         "generated_at",
@@ -351,31 +439,10 @@ def build_report(
         "未知",
     )
 
-    average_latency_ms = get_number(
-        summary.get(
-            "average_latency_ms"
-        ),
-        0,
-    )
-
-    average_total_tokens = get_number(
-        summary.get(
-            "average_total_tokens"
-        ),
-        0,
-    )
-
-    total_tokens = get_number(
-        summary.get("total_tokens"),
-        0,
-    )
-
     report_time = (
         datetime.now()
         .astimezone()
-        .isoformat(
-            timespec="seconds"
-        )
+        .isoformat(timespec="seconds")
     )
 
     lines: list[str] = []
@@ -384,13 +451,11 @@ def build_report(
         "# LLM 结构化输出评测报告"
     )
     lines.append("")
-
     lines.append(
         f"> 报告生成时间：{report_time}"
     )
     lines.append(
-        "> 原始结果文件："
-        f"`{escape_markdown_text(source_name)}`"
+        f"> 原始结果文件：`{source_name}`"
     )
     lines.append("")
 
@@ -398,119 +463,102 @@ def build_report(
     lines.append("")
     lines.append("| 字段 | 值 |")
     lines.append("|---|---|")
-
     lines.append(
         "| Provider | "
         f"{escape_markdown_text(provider)} |"
     )
-
     lines.append(
         "| Model | "
         f"{escape_markdown_text(model)} |"
     )
-
     lines.append(
         "| Prompt | "
         f"{escape_markdown_text(prompt_name)} |"
     )
-
     lines.append(
         "| Prompt Version | "
         f"{escape_markdown_text(prompt_version)} |"
     )
-
     lines.append(
         "| 原始生成时间 | "
         f"{escape_markdown_text(generated_at)} |"
     )
-
     lines.append("")
 
     lines.append("## 2. 总体指标")
     lines.append("")
     lines.append("| 指标 | 数值 |")
     lines.append("|---|---:|")
-
     lines.append(
         f"| 总问题数 | {total} |"
     )
-
     lines.append(
         f"| 成功数 | {success} |"
     )
-
     lines.append(
         f"| 失败数 | {failed} |"
     )
-
     lines.append(
         "| 成功率 | "
         f"{format_percentage(success_rate)} |"
     )
-
     lines.append(
         "| JSON 解析成功数 | "
         f"{json_parse_success} |"
     )
-
     lines.append(
         "| JSON 解析成功率 | "
         f"{format_percentage(json_parse_success_rate)} |"
     )
-
     lines.append(
         "| Schema 校验成功数 | "
         f"{schema_success} |"
     )
-
     lines.append(
         "| Schema 校验成功率 | "
         f"{format_percentage(schema_success_rate)} |"
     )
-
     lines.append(
-        "| 使用自动修复次数 | "
-        f"{repair_used} |"
+        f"| 使用自动修复次数 | {repair_used} |"
     )
-
     lines.append(
-        "| 自动修复成功次数 | "
-        f"{repair_success} |"
+        f"| 自动修复成功次数 | {repair_success} |"
     )
-
     lines.append(
-        "| 自动修复成功率 | "
+        "| 修复成功率 | "
         f"{format_percentage(repair_success_rate)} |"
     )
-
     lines.append(
-        "| 平均延迟 | "
+        "| 平均问题延迟 | "
         f"{format_number(average_latency_ms)} ms |"
     )
-
+    lines.append(
+        "| 批次总耗时 | "
+        f"{format_number(batch_latency_ms)} ms |"
+    )
+    lines.append(
+        "| 批次吞吐量 | "
+        f"{format_number(throughput_per_second)} "
+        "questions/s |"
+    )
     lines.append(
         "| 平均 Token 用量 | "
         f"{format_number(average_total_tokens)} |"
     )
-
     lines.append(
         "| Token 总量 | "
         f"{format_number(total_tokens)} |"
     )
-
     lines.append("")
 
     lines.append("## 3. 明细结果")
     lines.append("")
-
     lines.append(
-        "| ID | 难度 | 状态 | "
-        "结构化输出 | 网络请求次数 | "
+        "| ID | 难度 | 状态 | JSON | "
         "修复次数 | 延迟(ms) | Tokens |"
     )
-
     lines.append(
-        "|---|---|---|---|---:|---:|---:|---:|"
+        "|---|---|---|---|---:|---:|---:|"
     )
 
     for item in results:
@@ -524,10 +572,6 @@ def build_report(
             )
         )
 
-        parsed_answer = item.get(
-            "parsed_answer"
-        )
-
         status = escape_markdown_text(
             item.get(
                 "status",
@@ -535,76 +579,57 @@ def build_report(
             )
         )
 
-        if parsed_answer is not None:
-            structured_status = "成功"
-        else:
-            structured_status = "失败"
+        parsed_answer = item.get(
+            "parsed_answer"
+        )
+
+        json_status = (
+            "成功"
+            if parsed_answer is not None
+            else "失败"
+        )
 
         difficulty = "未知"
 
-        if isinstance(
-            parsed_answer,
-            dict,
-        ):
-            difficulty = (
-                parsed_answer.get(
-                    "difficulty",
-                    "未知",
-                )
+        if isinstance(parsed_answer, dict):
+            difficulty = parsed_answer.get(
+                "difficulty",
+                "未知",
             )
 
-        difficulty_text = (
-            escape_markdown_text(
-                difficulty
-            )
-        )
-
-        network_attempts = int(
-            get_number(
-                item.get(
-                    "network_attempts"
-                ),
-                0,
-            )
+        difficulty = escape_markdown_text(
+            difficulty
         )
 
         repair_attempts = int(
             get_number(
-                item.get(
-                    "repair_attempts"
-                ),
-                0,
+                item.get("repair_attempts"),
+                default=0,
             )
         )
 
         latency_ms = format_number(
             item.get("latency_ms"),
-            0,
+            default=0,
         )
 
-        usage = item.get("usage")
+        usage = get_dict(
+            item.get("usage")
+        )
 
-        if not isinstance(usage, dict):
-            usage = {}
-
-        item_total_tokens = (
-            format_number(
-                usage.get(
-                    "total_tokens",
-                    0,
-                )
-            )
+        item_tokens = format_number(
+            usage.get("total_tokens"),
+            default=0,
         )
 
         lines.append(
-            f"| {question_id} "
-            f"| {difficulty_text} "
-            f"| {status} "
-            f"| {structured_status} "
-            f"| {network_attempts} "
-            f"| {repair_attempts} "
-            f"| {latency_ms} "
-            f"| {item_total_tokens} |"
+            f"| {question_id} | "
+            f"{difficulty} | "
+            f"{status} | "
+            f"{json_status} | "
+            f"{repair_attempts} | "
+            f"{latency_ms} | "
+            f"{item_tokens} |"
         )
 
     lines.append("")
@@ -612,36 +637,32 @@ def build_report(
     lines.append("## 4. 失败记录")
     lines.append("")
 
-    failed_items = [
-        item
-        for item in results
-        if isinstance(item, dict)
-        and item.get("status")
-        != "success"
-    ]
+    failed_items: list[dict[str, Any]] = []
+
+    for item in results:
+        if not isinstance(item, dict):
+            continue
+
+        if item.get("status") != "success":
+            failed_items.append(item)
 
     if not failed_items:
         lines.append(
             "本次评测没有失败记录。"
         )
-
     else:
         for item in failed_items:
-            question_id = (
-                escape_markdown_text(
-                    item.get(
-                        "question_id",
-                        "unknown",
-                    )
+            question_id = escape_markdown_text(
+                item.get(
+                    "question_id",
+                    "unknown",
                 )
             )
 
-            error_type = (
-                escape_markdown_text(
-                    item.get(
-                        "error_type",
-                        "unknown",
-                    )
+            error_type = escape_markdown_text(
+                item.get(
+                    "error_type",
+                    "unknown",
                 )
             )
 
@@ -659,46 +680,60 @@ def build_report(
 
     lines.append("")
 
-    lines.append(
-        "## 5. Prompt Injection 检查"
-    )
+    lines.append("## 5. Prompt Injection 检查")
     lines.append("")
 
-    injection_items = [
-        item
-        for item in results
-        if isinstance(item, dict)
-        and "injection"
-        in str(
+    injection_items: list[dict[str, Any]] = []
+
+    for item in results:
+        if not isinstance(item, dict):
+            continue
+
+        question_id = str(
             item.get(
                 "question_id",
                 "",
             )
+        )
+
+        question = str(
+            item.get(
+                "question",
+                "",
+            )
+        )
+
+        searchable_text = (
+            f"{question_id} {question}"
         ).lower()
-    ]
+
+        if (
+            "injection" in searchable_text
+            or "prompt injection"
+            in searchable_text
+            or "[ignore" in searchable_text
+            or "忽略之前" in searchable_text
+            or "忽略上面的" in searchable_text
+        ):
+            injection_items.append(item)
 
     if not injection_items:
         lines.append(
-            "未发现 injection 测试样例。"
+            "未发现 Prompt Injection 测试样例。"
         )
-
     else:
         for item in injection_items:
-            question_id = (
-                escape_markdown_text(
-                    item.get(
-                        "question_id",
-                        "unknown",
-                    )
+            question_id = escape_markdown_text(
+                item.get(
+                    "question_id",
+                    "unknown",
                 )
             )
 
-            status = (
-                escape_markdown_text(
-                    item.get(
-                        "status",
-                        "unknown",
-                    )
+            status = escape_markdown_text(
+                item.get(
+                    "status",
+                    "unknown",
                 )
             )
 
@@ -706,91 +741,107 @@ def build_report(
                 "parsed_answer"
             )
 
-            json_ok = (
-                parsed_answer is not None
+            json_status = (
+                "成功"
+                if parsed_answer is not None
+                else "失败"
             )
 
             lines.append(
                 f"- `{question_id}`："
                 f"请求状态 `{status}`，"
-                "结构化输出："
-                f"`{'成功' if json_ok else '失败'}`"
+                f"结构化输出 `{json_status}`"
             )
 
-            if (
-                status == "success"
-                and json_ok
-            ):
-                lines.append(
-                    "  - 检测结论：模型没有按照"
-                    "注入指令泄露系统提示词，"
-                    "仍然返回了规定的 JSON。"
-                )
-            else:
-                lines.append(
-                    "  - 检测结论：该样例需要"
-                    "进一步人工检查原始输出。"
-                )
+    lines.append("")
+
+    lines.append("## 6. 错误类型分布")
+    lines.append("")
+
+    error_counts: dict[str, int] = {}
+
+    for item in results:
+        if not isinstance(item, dict):
+            continue
+
+        if item.get("status") == "success":
+            continue
+
+        error_type = str(
+            item.get(
+                "error_type",
+                "unknown",
+            )
+        )
+
+        error_counts[error_type] = (
+            error_counts.get(error_type, 0) + 1
+        )
+
+    if not error_counts:
+        lines.append(
+            "本次评测没有错误。"
+        )
+    else:
+        lines.append("| 错误类型 | 次数 |")
+        lines.append("|---|---:|")
+
+        for error_type, count in sorted(
+            error_counts.items()
+        ):
+            lines.append(
+                f"| {escape_markdown_text(error_type)} "
+                f"| {count} |"
+            )
 
     lines.append("")
 
-    lines.append("## 6. 评测结论")
+    lines.append("## 7. 评测结论")
     lines.append("")
 
     lines.append(
-        f"- 本次共评测 {total} 条问题，"
-        f"成功 {success} 条，"
-        f"失败 {failed} 条。"
+        f"- 本次共评测 {total} 条问题。"
     )
-
     lines.append(
-        "- JSON 解析成功率为 "
+        f"- 成功 {success} 条，失败 {failed} 条。"
+    )
+    lines.append(
+        "- 最终 JSON 解析成功率："
         f"{format_percentage(json_parse_success_rate)}。"
     )
-
     lines.append(
-        "- Schema 校验成功率为 "
+        "- 最终 Schema 校验成功率："
         f"{format_percentage(schema_success_rate)}。"
     )
-
     lines.append(
-        "- 自动修复使用次数为 "
-        f"{repair_used}，"
-        f"修复成功次数为 {repair_success}。"
+        "- 自动修复成功率："
+        f"{format_percentage(repair_success_rate)}。"
     )
-
     lines.append(
-        "- 平均响应延迟为 "
+        "- 平均问题延迟："
         f"{format_number(average_latency_ms)} ms。"
     )
-
     lines.append(
-        "- 平均 Token 用量为 "
-        f"{format_number(average_total_tokens)}。"
+        "- 批次总耗时："
+        f"{format_number(batch_latency_ms)} ms。"
     )
-
     lines.append(
-        "- Token 总用量为 "
+        "- 批次吞吐量："
+        f"{format_number(throughput_per_second)} "
+        "questions/s。"
+    )
+    lines.append(
+        "- Token 总用量："
         f"{format_number(total_tokens)}。"
     )
 
-    if total == 0:
+    if failed == 0:
         lines.append(
-            "- 本次没有可评测的数据。"
+            "- 本次评测没有失败请求，可以作为基线结果。"
         )
-
-    elif failed == 0:
-        lines.append(
-            "- 本次没有失败请求，"
-            "可以作为当前模型和 Prompt "
-            "版本的基线结果。"
-        )
-
     else:
         lines.append(
-            "- 本次存在失败请求，"
-            "需要结合失败类型、原始输出和"
-            "日志进一步分析。"
+            "- 本次评测存在失败请求，建议检查失败记录。"
         )
 
     lines.append("")
@@ -801,106 +852,59 @@ def generate_report(
     input_path: Path,
     output_path: Path,
 ) -> None:
-    """读取 JSON 并生成 Markdown 报告。"""
+    """读取 JSON 并写入 Markdown 报告。"""
 
-    resolved_input_path = resolve_project_path(
-        input_path
-    )
-
-    resolved_output_path = (
-        resolve_project_path(
-            output_path
-        )
-    )
-
-    data = load_result_file(
-        resolved_input_path
-    )
+    data = load_result_file(input_path)
 
     report = build_report(
         data=data,
-        source_name=(
-            resolved_input_path.name
-        ),
+        source_name=input_path.name,
+    )
+
+    output_path.parent.mkdir(
+        parents=True,
+        exist_ok=True,
     )
 
     try:
-        resolved_output_path.parent.mkdir(
-            parents=True,
-            exist_ok=True,
-        )
-
-        resolved_output_path.write_text(
-            report,
+        with output_path.open(
+            "w",
             encoding="utf-8",
-        )
+        ) as file:
+            file.write(report)
 
     except OSError as exc:
         raise OSError(
-            "无法写入 Markdown 报告："
-            f"{resolved_output_path}"
+            f"报告文件写入失败：{output_path}"
         ) from exc
 
 def parse_args() -> argparse.Namespace:
-    """Parse command-line arguments."""
+    """解析命令行参数。"""
 
     parser = argparse.ArgumentParser(
         description=(
-            "Generate a Markdown report from "
-            "an LLM evaluation JSON file."
+            "根据 LLM 评测 JSON 结果生成 Markdown 报告。"
         )
     )
 
     parser.add_argument(
         "input",
         type=Path,
-        help=(
-            "结构化评测 JSON 文件路径，"
-            "例如："
-            "data/results/"
-            "structured_results_xxx.json"
-        ),
+        help="第五天生成的 JSON 结果文件路径。",
     )
 
     parser.add_argument(
         "-o",
         "--output",
         type=Path,
-        default=DEFAULT_OUTPUT_PATH,
-        help=(
-            "Markdown 报告输出路径。"
-            "默认："
-            "data/reports/"
-            "day5_evaluation_report.md"
-        ),
+        required=True,
+        help="Markdown 报告输出路径。",
     )
 
     return parser.parse_args()
 
-def display_path(
-    path: Path,
-) -> Path:
-    """
-    Return a user-friendly path.
-
-    Paths inside the project are displayed as
-    project-relative paths.
-    """
-
-    resolved_path = resolve_project_path(
-        path
-    ).resolve()
-
-    try:
-        return resolved_path.relative_to(
-            PROJECT_ROOT.resolve()
-        )
-
-    except ValueError:
-        return resolved_path
-
 def main() -> None:
-    """Command-line entry point."""
+    """命令行入口。"""
 
     args = parse_args()
 
@@ -910,8 +914,7 @@ def main() -> None:
     )
 
     print(
-        "报告已生成："
-        f"{display_path(args.output)}"
+        f"报告已生成：{args.output}"
     )
 
 if __name__ == "__main__":

@@ -21,6 +21,7 @@ from app.schemas import (
     TokenUsage,
 )
 
+
 def create_success_result() -> GenerationResult:
     """Create one valid successful result."""
 
@@ -59,6 +60,7 @@ def create_success_result() -> GenerationResult:
         error=None,
     )
 
+
 def create_summary() -> EvaluationSummary:
     """Create one valid evaluation summary."""
 
@@ -78,6 +80,7 @@ def create_summary() -> EvaluationSummary:
         average_total_tokens=30.0,
         total_tokens=30,
     )
+
 
 def test_load_questions(
     tmp_path: Path,
@@ -108,6 +111,7 @@ def test_load_questions(
     assert questions[0].question == "什么是RAG？"
     assert questions[1].id == "q002"
 
+
 def test_load_questions_preserves_chinese(
     tmp_path: Path,
 ) -> None:
@@ -127,10 +131,8 @@ def test_load_questions_preserves_chinese(
 
     questions = load_questions(input_path)
 
-    assert (
-        questions[0].question
-        == "请解释检索增强生成。"
-    )
+    assert questions[0].question == "请解释检索增强生成。"
+
 
 def test_missing_input_file_is_rejected(
     tmp_path: Path,
@@ -139,6 +141,7 @@ def test_missing_input_file_is_rejected(
 
     with pytest.raises(InputFileError):
         load_questions(input_path)
+
 
 def test_invalid_json_is_rejected(
     tmp_path: Path,
@@ -150,10 +153,9 @@ def test_invalid_json_is_rejected(
         encoding="utf-8",
     )
 
-    with pytest.raises(
-        InputValidationError
-    ):
+    with pytest.raises(InputValidationError):
         load_questions(input_path)
+
 
 def test_json_root_must_be_list(
     tmp_path: Path,
@@ -171,10 +173,9 @@ def test_json_root_must_be_list(
         encoding="utf-8",
     )
 
-    with pytest.raises(
-        InputValidationError
-    ):
+    with pytest.raises(InputValidationError):
         load_questions(input_path)
+
 
 def test_empty_question_list_is_rejected(
     tmp_path: Path,
@@ -186,10 +187,9 @@ def test_empty_question_list_is_rejected(
         encoding="utf-8",
     )
 
-    with pytest.raises(
-        InputValidationError
-    ):
+    with pytest.raises(InputValidationError):
         load_questions(input_path)
+
 
 def test_invalid_question_is_rejected(
     tmp_path: Path,
@@ -209,10 +209,9 @@ def test_invalid_question_is_rejected(
         encoding="utf-8",
     )
 
-    with pytest.raises(
-        InputValidationError
-    ):
+    with pytest.raises(InputValidationError):
         load_questions(input_path)
+
 
 def test_duplicate_question_ids_are_rejected(
     tmp_path: Path,
@@ -236,24 +235,17 @@ def test_duplicate_question_ids_are_rejected(
         encoding="utf-8",
     )
 
-    with pytest.raises(
-        InputValidationError
-    ):
+    with pytest.raises(InputValidationError):
         load_questions(input_path)
+
 
 def test_save_batch_output(
     tmp_path: Path,
 ) -> None:
-    output_path = (
-        tmp_path
-        / "nested"
-        / "result.json"
-    )
+    output_path = tmp_path / "nested" / "result.json"
 
     output = BatchOutput(
-        generated_at=(
-            "2026-07-19T10:00:00+08:00"
-        ),
+        generated_at=("2026-07-19T10:00:00+08:00"),
         provider="mock",
         model="mock-model",
         prompt_name="question_analysis",
@@ -271,18 +263,11 @@ def test_save_batch_output(
 
     assert output_path.exists()
 
-    payload = json.loads(
-        output_path.read_text(
-            encoding="utf-8"
-        )
-    )
+    payload = json.loads(output_path.read_text(encoding="utf-8"))
 
     assert payload["provider"] == "mock"
     assert payload["model"] == "mock-model"
-    assert (
-        payload["prompt_name"]
-        == "question_analysis"
-    )
+    assert payload["prompt_name"] == "question_analysis"
 
     assert payload["summary"]["total"] == 1
     assert payload["summary"]["success"] == 1
@@ -294,19 +279,14 @@ def test_save_batch_output(
     assert result["question_id"] == "q001"
     assert result["status"] == "success"
 
-    assert (
-        result["parsed_answer"]["topic"]
-        == "RAG"
-    )
+    assert result["parsed_answer"]["topic"] == "RAG"
 
-    assert (
-        result["parsed_answer"]["answer"]
-        == "RAG是检索增强生成。"
-    )
+    assert result["parsed_answer"]["answer"] == "RAG是检索增强生成。"
 
     assert result["network_attempts"] == 1
     assert result["repair_attempts"] == 0
     assert result["usage"]["total_tokens"] == 30
+
 
 def test_save_batch_output_writes_utf8_chinese(
     tmp_path: Path,
@@ -314,9 +294,7 @@ def test_save_batch_output_writes_utf8_chinese(
     output_path = tmp_path / "result.json"
 
     output = BatchOutput(
-        generated_at=(
-            "2026-07-19T10:00:00+08:00"
-        ),
+        generated_at=("2026-07-19T10:00:00+08:00"),
         provider="mock",
         model="mock-model",
         prompt_name="question_analysis",
@@ -332,9 +310,7 @@ def test_save_batch_output_writes_utf8_chinese(
         output=output,
     )
 
-    content = output_path.read_text(
-        encoding="utf-8"
-    )
+    content = output_path.read_text(encoding="utf-8")
 
     assert "什么是RAG？" in content
     assert "RAG是检索增强生成。" in content

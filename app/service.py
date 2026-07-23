@@ -1,6 +1,9 @@
 import logging
 import time
 
+from concurrent.futures import (
+    ThreadPoolExecutor,
+)
 from app.clients.base import (
     LLMClient,
     LLMResponse,
@@ -31,22 +34,18 @@ from app.schemas import (
 
 logger = logging.getLogger(__name__)
 
+
 def convert_usage(
     response: LLMResponse,
 ) -> TokenUsage:
     """Convert provider usage into result usage."""
 
     return TokenUsage(
-        prompt_tokens=(
-            response.usage.prompt_tokens
-        ),
-        completion_tokens=(
-            response.usage.completion_tokens
-        ),
-        total_tokens=(
-            response.usage.total_tokens
-        ),
+        prompt_tokens=(response.usage.prompt_tokens),
+        completion_tokens=(response.usage.completion_tokens),
+        total_tokens=(response.usage.total_tokens),
     )
+
 
 def request_model(
     client: LLMClient,
@@ -68,6 +67,7 @@ def request_model(
         max_delay=settings.retry_max_delay,
     )
 
+
 def process_question(
     question: Question,
     client: LLMClient,
@@ -87,11 +87,7 @@ def process_question(
     finish_reason: str | None = None
 
     logger.info(
-        (
-            "Processing question "
-            "question_id=%s model=%s "
-            "prompt=%s prompt_version=%s"
-        ),
+        ("Processing question question_id=%s model=%s prompt=%s prompt_version=%s"),
         question.id,
         client.model_name,
         PROMPT_NAME,
@@ -99,9 +95,7 @@ def process_question(
     )
 
     try:
-        user_prompt = build_analysis_prompt(
-            question.question
-        )
+        user_prompt = build_analysis_prompt(question.question)
 
         response, attempts = request_model(
             client=client,
@@ -114,16 +108,10 @@ def process_question(
         raw_answer = response.content
         finish_reason = response.finish_reason
 
-        total_usage = total_usage.add(
-            convert_usage(response)
-        )
+        total_usage = total_usage.add(convert_usage(response))
 
         try:
-            parsed_answer = (
-                parse_question_analysis(
-                    raw_answer
-                )
-            )
+            parsed_answer = parse_question_analysis(raw_answer)
 
         except StructuredOutputError as exc:
             if settings.max_repair_attempts <= 0:
@@ -148,40 +136,24 @@ def process_question(
                 validation_error=str(exc),
             )
 
-            repair_response, repair_network_attempts = (
-                request_model(
-                    client=client,
-                    system_prompt=SYSTEM_PROMPT,
-                    user_prompt=repair_prompt,
-                    settings=settings,
-                )
+            repair_response, repair_network_attempts = request_model(
+                client=client,
+                system_prompt=SYSTEM_PROMPT,
+                user_prompt=repair_prompt,
+                settings=settings,
             )
 
-            network_attempts += (
-                repair_network_attempts
-            )
+            network_attempts += repair_network_attempts
 
-            repair_raw_answer = (
-                repair_response.content
-            )
+            repair_raw_answer = repair_response.content
 
-            finish_reason = (
-                repair_response.finish_reason
-            )
+            finish_reason = repair_response.finish_reason
 
-            total_usage = total_usage.add(
-                convert_usage(repair_response)
-            )
+            total_usage = total_usage.add(convert_usage(repair_response))
 
-            parsed_answer = (
-                parse_question_analysis(
-                    repair_raw_answer
-                )
-            )
+            parsed_answer = parse_question_analysis(repair_raw_answer)
 
-        latency_ms = (
-            time.perf_counter() - start_time
-        ) * 1000
+        latency_ms = (time.perf_counter() - start_time) * 1000
 
         logger.info(
             (
@@ -207,9 +179,7 @@ def process_question(
             prompt_name=PROMPT_NAME,
             prompt_version=PROMPT_VERSION,
             raw_answer=raw_answer,
-            repair_raw_answer=(
-                repair_raw_answer
-            ),
+            repair_raw_answer=(repair_raw_answer),
             parsed_answer=parsed_answer,
             network_attempts=max(
                 network_attempts,
@@ -228,9 +198,7 @@ def process_question(
         ClientError,
         StructuredOutputError,
     ) as exc:
-        latency_ms = (
-            time.perf_counter() - start_time
-        ) * 1000
+        latency_ms = (time.perf_counter() - start_time) * 1000
 
         if isinstance(
             exc,
@@ -263,9 +231,7 @@ def process_question(
             prompt_name=PROMPT_NAME,
             prompt_version=PROMPT_VERSION,
             raw_answer=raw_answer,
-            repair_raw_answer=(
-                repair_raw_answer
-            ),
+            repair_raw_answer=(repair_raw_answer),
             parsed_answer=None,
             network_attempts=max(
                 network_attempts,
@@ -278,3 +244,40 @@ def process_question(
             error_type=type(exc).__name__,
             error=str(exc),
         )
+
+def process_questions(
+    questions: list[Question],
+    client: LLMClient,
+    settings: Settings,
+) -> list[GenerationResult]:
+    """
+    Concurrently process one batch of questions.
+
+    The result order remains consistent with the
+    input question order.
+    """
+
+    if not questions:
+        return []
+
+    worker_count = min(
+        settings.max_concurrency,
+        len(questions),
+    )
+
+    with ThreadPoolExecutor(
+        max_workers=worker_count,
+        thread_name_prefix="llm-worker",
+    ) as executor:
+        results = list(
+            executor.map(
+                lambda question: process_question(
+                    question=question,
+                    client=client,
+                    settings=settings,
+                ),
+                questions,
+            )
+        )
+
+    return results

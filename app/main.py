@@ -1,6 +1,9 @@
 import logging
 from datetime import datetime
 from pathlib import Path
+import time
+
+from app.batch_runner import process_questions
 
 from app.clients.factory import (
     create_llm_client,
@@ -20,9 +23,10 @@ from app.prompts.question_analysis import (
     PROMPT_VERSION,
 )
 from app.schemas import BatchOutput
-from app.service import process_question
+from app.service import process_questions
 
 logger = logging.getLogger(__name__)
+
 
 def run() -> Path:
     """Execute one structured-output batch."""
@@ -46,9 +50,7 @@ def run() -> Path:
         settings.input_file,
     )
 
-    questions = load_questions(
-        settings.input_file
-    )
+    questions = load_questions(settings.input_file)
 
     logger.info(
         "Loaded questions count=%d",
@@ -57,19 +59,22 @@ def run() -> Path:
 
     client = create_llm_client(settings)
 
-    results = [
-        process_question(
-            question=question,
-            client=client,
-            settings=settings,
-        )
-        for question in questions
-    ]
+    batch_start_time = time.perf_counter()
 
-    summary = build_evaluation_summary(
-        results
+    results = process_questions(
+        questions=questions,
+        client=client,
+        settings=settings,
     )
 
+    batch_latency_ms = (
+                               time.perf_counter() - batch_start_time
+                       ) * 1000
+
+    summary = build_evaluation_summary(
+        results=results,
+        batch_latency_ms=batch_latency_ms,
+    )
     generated_at = datetime.now().astimezone()
 
     output = BatchOutput(
@@ -82,17 +87,9 @@ def run() -> Path:
         results=results,
     )
 
-    filename = (
-        "structured_results_"
-        + generated_at.strftime(
-            "%Y%m%d_%H%M%S"
-        )
-        + ".json"
-    )
+    filename = "structured_results_" + generated_at.strftime("%Y%m%d_%H%M%S") + ".json"
 
-    output_path = (
-        settings.output_dir / filename
-    )
+    output_path = settings.output_dir / filename
 
     save_batch_output(
         path=output_path,
@@ -107,6 +104,8 @@ def run() -> Path:
             "repair_used=%d "
             "repair_success=%d "
             "average_latency_ms=%.2f "
+            "batch_latency_ms=%.2f "
+            "throughput=%.2f "
             "total_tokens=%d "
             "output=%s"
         ),
@@ -117,42 +116,61 @@ def run() -> Path:
         summary.repair_used,
         summary.repair_success,
         summary.average_latency_ms,
+        summary.batch_latency_ms,
+        summary.throughput_per_second,
         summary.total_tokens,
         output_path,
     )
-
     print()
     print("===== Evaluation Summary =====")
     print(f"Total: {summary.total}")
     print(f"Success: {summary.success}")
     print(f"Failed: {summary.failed}")
+
     print(
         "Success rate: "
         f"{summary.success_rate:.2%}"
     )
+
     print(
         "JSON parse success rate: "
         f"{summary.json_parse_success_rate:.2%}"
     )
+
     print(
         "Schema success rate: "
         f"{summary.schema_success_rate:.2%}"
     )
+
     print(
         "Repair success rate: "
         f"{summary.repair_success_rate:.2%}"
     )
+
     print(
         "Average latency: "
         f"{summary.average_latency_ms:.2f} ms"
     )
+
     print(
         "Average tokens: "
         f"{summary.average_total_tokens:.2f}"
     )
-    print(f"Output: {output_path}")
 
+    print(
+        "Batch latency: "
+        f"{summary.batch_latency_ms:.2f} ms"
+    )
+
+    print(
+        "Throughput: "
+        f"{summary.throughput_per_second:.2f} "
+        "questions/second"
+    )
+
+    print(f"Output: {output_path}")
     return output_path
+
 
 def main() -> int:
     """Application entry point."""
@@ -162,16 +180,13 @@ def main() -> int:
         return 0
 
     except PlaygroundError:
-        logger.exception(
-            "Application execution failed"
-        )
+        logger.exception("Application execution failed")
         return 1
 
     except Exception:
-        logger.exception(
-            "Unexpected application error"
-        )
+        logger.exception("Unexpected application error")
         return 1
+
 
 if __name__ == "__main__":
     raise SystemExit(main())

@@ -9,12 +9,8 @@ from scripts.generate_report import load_result_file
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
-DEFAULT_OUTPUT_PATH = (
-    PROJECT_ROOT
-    / "data"
-    / "reports"
-    / "model_comparison.md"
-)
+DEFAULT_OUTPUT_PATH = PROJECT_ROOT / "data" / "reports" / "model_comparison.md"
+
 
 def resolve_project_path(path: Path) -> Path:
     """Resolve relative paths from the project root."""
@@ -23,6 +19,7 @@ def resolve_project_path(path: Path) -> Path:
         return path
 
     return PROJECT_ROOT / path
+
 
 def get_number(
     value: Any,
@@ -38,6 +35,7 @@ def get_number(
 
     return default
 
+
 def format_number(value: Any) -> str:
     """Format an integer or decimal metric."""
 
@@ -47,6 +45,7 @@ def format_number(value: Any) -> str:
         return str(int(number))
 
     return f"{number:.2f}"
+
 
 def format_percentage(value: Any) -> str:
     """Format a 0-1 rate as a percentage."""
@@ -58,18 +57,19 @@ def format_percentage(value: Any) -> str:
 
     return f"{number:.2f}%"
 
+
 def escape_markdown(value: Any) -> str:
     """Escape text used in a Markdown table."""
 
     text = "" if value is None else str(value)
 
     return (
-        text
-        .replace("\\", "\\\\")
+        text.replace("\\", "\\\\")
         .replace("|", "\\|")
         .replace("\r", " ")
         .replace("\n", " ")
     )
+
 
 def get_summary(
     data: dict[str, Any],
@@ -79,11 +79,10 @@ def get_summary(
     summary = data.get("summary")
 
     if not isinstance(summary, dict):
-        raise ValueError(
-            "结果文件中的 summary 必须是 JSON 对象"
-        )
+        raise ValueError("结果文件中的 summary 必须是 JSON 对象")
 
     return summary
+
 
 def get_results(
     data: dict[str, Any],
@@ -93,15 +92,10 @@ def get_results(
     results = data.get("results")
 
     if not isinstance(results, list):
-        raise ValueError(
-            "结果文件中的 results 必须是数组"
-        )
+        raise ValueError("结果文件中的 results 必须是数组")
 
-    return [
-        item
-        for item in results
-        if isinstance(item, dict)
-    ]
+    return [item for item in results if isinstance(item, dict)]
+
 
 def get_question_ids(
     data: dict[str, Any],
@@ -114,52 +108,40 @@ def get_question_ids(
         if item.get("question_id") is not None
     }
 
+
 def validate_comparable_runs(
     first: dict[str, Any],
     second: dict[str, Any],
 ) -> None:
     """Validate that two runs can be compared."""
 
-    first_model = str(
-        first.get("model", "")
-    ).strip()
+    first_model = str(first.get("model", "")).strip()
 
-    second_model = str(
-        second.get("model", "")
-    ).strip()
+    second_model = str(second.get("model", "")).strip()
 
     if not first_model:
-        raise ValueError(
-            "第一个结果文件缺少 model 字段"
-        )
+        raise ValueError("第一个结果文件缺少 model 字段")
 
     if not second_model:
-        raise ValueError(
-            "第二个结果文件缺少 model 字段"
-        )
+        raise ValueError("第二个结果文件缺少 model 字段")
 
     if first_model == second_model:
-        raise ValueError(
-            "两个结果文件必须来自不同模型"
-        )
+        raise ValueError("两个结果文件必须来自不同模型")
 
     first_ids = get_question_ids(first)
     second_ids = get_question_ids(second)
 
     if first_ids != second_ids:
-        missing_in_second = sorted(
-            first_ids - second_ids
-        )
+        missing_in_second = sorted(first_ids - second_ids)
 
-        missing_in_first = sorted(
-            second_ids - first_ids
-        )
+        missing_in_first = sorted(second_ids - first_ids)
 
         raise ValueError(
             "两个结果文件的问题集合不一致。"
             f"仅第一个文件存在：{missing_in_second}；"
             f"仅第二个文件存在：{missing_in_first}"
         )
+
 
 def calculate_reduction(
     baseline: float,
@@ -175,9 +157,8 @@ def calculate_reduction(
     if baseline == 0:
         return 0.0
 
-    return (
-        baseline - candidate
-    ) / baseline
+    return (baseline - candidate) / baseline
+
 
 def choose_lower_winner(
     first_model: str,
@@ -195,6 +176,7 @@ def choose_lower_winner(
 
     return "持平"
 
+
 def choose_higher_winner(
     first_model: str,
     first_value: float,
@@ -210,6 +192,7 @@ def choose_higher_winner(
         return second_model
 
     return "持平"
+
 
 def build_comparison_report(
     first: dict[str, Any],
@@ -230,70 +213,26 @@ def build_comparison_report(
     first_model = str(first["model"])
     second_model = str(second["model"])
 
-    first_success_rate = get_number(
-        first_summary.get("success_rate")
-    )
-    second_success_rate = get_number(
-        second_summary.get("success_rate")
-    )
+    first_success_rate = get_number(first_summary.get("success_rate"))
+    second_success_rate = get_number(second_summary.get("success_rate"))
 
-    first_json_rate = get_number(
-        first_summary.get(
-            "json_parse_success_rate"
-        )
-    )
-    second_json_rate = get_number(
-        second_summary.get(
-            "json_parse_success_rate"
-        )
-    )
+    first_json_rate = get_number(first_summary.get("json_parse_success_rate"))
+    second_json_rate = get_number(second_summary.get("json_parse_success_rate"))
 
-    first_schema_rate = get_number(
-        first_summary.get(
-            "schema_success_rate"
-        )
-    )
-    second_schema_rate = get_number(
-        second_summary.get(
-            "schema_success_rate"
-        )
-    )
+    first_schema_rate = get_number(first_summary.get("schema_success_rate"))
+    second_schema_rate = get_number(second_summary.get("schema_success_rate"))
 
-    first_latency = get_number(
-        first_summary.get(
-            "average_latency_ms"
-        )
-    )
-    second_latency = get_number(
-        second_summary.get(
-            "average_latency_ms"
-        )
-    )
+    first_latency = get_number(first_summary.get("average_latency_ms"))
+    second_latency = get_number(second_summary.get("average_latency_ms"))
 
-    first_average_tokens = get_number(
-        first_summary.get(
-            "average_total_tokens"
-        )
-    )
-    second_average_tokens = get_number(
-        second_summary.get(
-            "average_total_tokens"
-        )
-    )
+    first_average_tokens = get_number(first_summary.get("average_total_tokens"))
+    second_average_tokens = get_number(second_summary.get("average_total_tokens"))
 
-    first_total_tokens = get_number(
-        first_summary.get("total_tokens")
-    )
-    second_total_tokens = get_number(
-        second_summary.get("total_tokens")
-    )
+    first_total_tokens = get_number(first_summary.get("total_tokens"))
+    second_total_tokens = get_number(second_summary.get("total_tokens"))
 
-    first_repair_used = get_number(
-        first_summary.get("repair_used")
-    )
-    second_repair_used = get_number(
-        second_summary.get("repair_used")
-    )
+    first_repair_used = get_number(first_summary.get("repair_used"))
+    second_repair_used = get_number(second_summary.get("repair_used"))
 
     latency_winner = choose_lower_winner(
         first_model,
@@ -344,11 +283,7 @@ def build_comparison_report(
         smaller_tokens,
     )
 
-    report_time = (
-        datetime.now()
-        .astimezone()
-        .isoformat(timespec="seconds")
-    )
+    report_time = datetime.now().astimezone().isoformat(timespec="seconds")
 
     lines: list[str] = [
         "# DeepSeek 模型对比评测报告",
@@ -452,10 +387,7 @@ def build_comparison_report(
             f"相对另一个模型降低 "
             f"{format_percentage(token_reduction)}。"
         ),
-        (
-            f"- 两个模型的问题集合一致，共 "
-            f"{len(get_question_ids(first))} 条。"
-        ),
+        (f"- 两个模型的问题集合一致，共 {len(get_question_ids(first))} 条。"),
         "",
         "## 4. 结论",
         "",
@@ -468,13 +400,10 @@ def build_comparison_report(
     )
 
     if quality_rates_equal:
-        lines.append(
-            "- 两个模型在当前结构化输出指标上表现持平。"
-        )
+        lines.append("- 两个模型在当前结构化输出指标上表现持平。")
     else:
         lines.append(
-            "- 两个模型在当前结构化输出指标上存在差异，"
-            "应优先检查失败样例和修复记录。"
+            "- 两个模型在当前结构化输出指标上存在差异，应优先检查失败样例和修复记录。"
         )
 
     if (
@@ -489,21 +418,20 @@ def build_comparison_report(
         )
     else:
         lines.append(
-            "- 模型选择需要综合考虑结构化成功率、"
-            "延迟、Token 用量和实际答案质量。"
+            "- 模型选择需要综合考虑结构化成功率、延迟、Token 用量和实际答案质量。"
         )
 
     lines.extend(
         [
             "- 当前评测没有答案正确性或语义质量评分，"
             "因此不能据此判断哪个模型推理能力更强。",
-            "- 后续应增加复杂推理题、参考答案和"
-            "LLM-as-Judge 或人工评分。",
+            "- 后续应增加复杂推理题、参考答案和LLM-as-Judge 或人工评分。",
             "",
         ]
     )
 
     return "\n".join(lines)
+
 
 def compare_models(
     first_path: Path,
@@ -512,22 +440,12 @@ def compare_models(
 ) -> Path:
     """Load two result files and write a report."""
 
-    resolved_first = resolve_project_path(
-        first_path
-    )
-    resolved_second = resolve_project_path(
-        second_path
-    )
-    resolved_output = resolve_project_path(
-        output_path
-    )
+    resolved_first = resolve_project_path(first_path)
+    resolved_second = resolve_project_path(second_path)
+    resolved_output = resolve_project_path(output_path)
 
-    first = load_result_file(
-        resolved_first
-    )
-    second = load_result_file(
-        resolved_second
-    )
+    first = load_result_file(resolved_first)
+    second = load_result_file(resolved_second)
 
     report = build_comparison_report(
         first=first,
@@ -548,13 +466,12 @@ def compare_models(
 
     return resolved_output
 
+
 def parse_args() -> argparse.Namespace:
     """Parse command-line arguments."""
 
     parser = argparse.ArgumentParser(
-        description=(
-            "Compare two LLM evaluation result files."
-        )
+        description=("Compare two LLM evaluation result files.")
     )
 
     parser.add_argument(
@@ -574,13 +491,11 @@ def parse_args() -> argparse.Namespace:
         "--output",
         type=Path,
         default=DEFAULT_OUTPUT_PATH,
-        help=(
-            "Markdown 输出路径，默认："
-            "data/reports/model_comparison.md"
-        ),
+        help=("Markdown 输出路径，默认：data/reports/model_comparison.md"),
     )
 
     return parser.parse_args()
+
 
 def main() -> None:
     """Command-line entry point."""
@@ -594,15 +509,12 @@ def main() -> None:
     )
 
     try:
-        display_path = output_path.relative_to(
-            PROJECT_ROOT
-        )
+        display_path = output_path.relative_to(PROJECT_ROOT)
     except ValueError:
         display_path = output_path
 
-    print(
-        f"模型对比报告已生成：{display_path}"
-    )
+    print(f"模型对比报告已生成：{display_path}")
+
 
 if __name__ == "__main__":
     main()

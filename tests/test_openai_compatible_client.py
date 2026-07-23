@@ -10,12 +10,14 @@ from app.exceptions import (
     InvalidRequestClientError,
 )
 
+
 def create_client() -> OpenAICompatibleClient:
     return OpenAICompatibleClient(
         api_key="test-api-key",
         model_name="test-model",
         base_url="https://example.com/v1",
     )
+
 
 def build_response() -> MagicMock:
     response = MagicMock()
@@ -39,21 +41,19 @@ def build_response() -> MagicMock:
 
     return response
 
+
 def test_client_can_be_created() -> None:
     client = create_client()
 
     assert client.model_name == "test-model"
 
+
 def test_generate_uses_unified_signature() -> None:
     client = create_client()
 
-    mock_create = MagicMock(
-        return_value=build_response()
-    )
+    mock_create = MagicMock(return_value=build_response())
 
-    client._client.chat.completions.create = (
-        mock_create
-    )
+    client._client.chat.completions.create = mock_create
 
     response = client.generate(
         system_prompt="系统提示",
@@ -73,9 +73,7 @@ def test_generate_uses_unified_signature() -> None:
 
     assert request["model"] == "test-model"
     assert request["timeout"] == 10
-    assert request["response_format"] == {
-        "type": "json_object"
-    }
+    assert request["response_format"] == {"type": "json_object"}
 
     assert request["messages"] == [
         {
@@ -87,6 +85,7 @@ def test_generate_uses_unified_signature() -> None:
             "content": "用户问题",
         },
     ]
+
 
 def test_empty_system_prompt_is_rejected() -> None:
     client = create_client()
@@ -101,6 +100,7 @@ def test_empty_system_prompt_is_rejected() -> None:
             timeout=10,
         )
 
+
 def test_empty_user_prompt_is_rejected() -> None:
     client = create_client()
 
@@ -113,6 +113,7 @@ def test_empty_user_prompt_is_rejected() -> None:
             user_prompt="",
             timeout=10,
         )
+
 
 def test_invalid_timeout_is_rejected() -> None:
     client = create_client()

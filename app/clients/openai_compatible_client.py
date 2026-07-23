@@ -24,6 +24,7 @@ from app.exceptions import (
     TransientClientError,
 )
 
+
 class OpenAICompatibleClient:
     """Client for OpenAI-compatible chat completion APIs."""
 
@@ -34,14 +35,10 @@ class OpenAICompatibleClient:
         base_url: str | None = None,
     ) -> None:
         if not api_key.strip():
-            raise ValueError(
-                "api_key must not be empty"
-            )
+            raise ValueError("api_key must not be empty")
 
         if not model_name.strip():
-            raise ValueError(
-                "model_name must not be empty"
-            )
+            raise ValueError("model_name must not be empty")
 
         self._model_name = model_name
 
@@ -50,9 +47,7 @@ class OpenAICompatibleClient:
         }
 
         if base_url and base_url.strip():
-            client_kwargs["base_url"] = (
-                base_url.strip().rstrip("/")
-            )
+            client_kwargs["base_url"] = base_url.strip().rstrip("/")
 
         self._client = OpenAI(**client_kwargs)
 
@@ -68,19 +63,13 @@ class OpenAICompatibleClient:
         json_mode: bool = False,
     ) -> LLMResponse:
         if not system_prompt.strip():
-            raise InvalidRequestClientError(
-                "System prompt must not be empty"
-            )
+            raise InvalidRequestClientError("System prompt must not be empty")
 
         if not user_prompt.strip():
-            raise InvalidRequestClientError(
-                "User prompt must not be empty"
-            )
+            raise InvalidRequestClientError("User prompt must not be empty")
 
         if timeout <= 0:
-            raise InvalidRequestClientError(
-                "Timeout must be greater than zero"
-            )
+            raise InvalidRequestClientError("Timeout must be greater than zero")
 
         request: dict[str, Any] = {
             "model": self._model_name,
@@ -104,11 +93,7 @@ class OpenAICompatibleClient:
             }
 
         try:
-            response = (
-                self._client.chat.completions.create(
-                    **request
-                )
-            )
+            response = self._client.chat.completions.create(**request)
 
         except APITimeoutError as exc:
             raise ClientTimeoutError(
@@ -116,24 +101,16 @@ class OpenAICompatibleClient:
             ) from exc
 
         except AuthenticationError as exc:
-            raise AuthenticationClientError(
-                "LLM authentication failed"
-            ) from exc
+            raise AuthenticationClientError("LLM authentication failed") from exc
 
         except BadRequestError as exc:
-            raise InvalidRequestClientError(
-                "LLM request was rejected"
-            ) from exc
+            raise InvalidRequestClientError("LLM request was rejected") from exc
 
         except RateLimitError as exc:
-            raise RateLimitClientError(
-                "LLM rate limit exceeded"
-            ) from exc
+            raise RateLimitClientError("LLM rate limit exceeded") from exc
 
         except APIConnectionError as exc:
-            raise TransientClientError(
-                "LLM connection failed"
-            ) from exc
+            raise TransientClientError("LLM connection failed") from exc
 
         except APIStatusError as exc:
             if exc.status_code in {
@@ -145,30 +122,21 @@ class OpenAICompatibleClient:
                 504,
             }:
                 raise TransientClientError(
-                    "Temporary LLM service error: "
-                    f"{exc.status_code}"
+                    f"Temporary LLM service error: {exc.status_code}"
                 ) from exc
 
             raise TransientClientError(
-                "LLM service returned status "
-                f"{exc.status_code}"
+                f"LLM service returned status {exc.status_code}"
             ) from exc
 
         if not response.choices:
-            raise TransientClientError(
-                "LLM returned no choices"
-            )
+            raise TransientClientError("LLM returned no choices")
 
         choice = response.choices[0]
-        content = (
-            choice.message.content
-            or ""
-        )
+        content = choice.message.content or ""
 
         if not content.strip():
-            raise InvalidRequestClientError(
-                "LLM returned an empty response"
-            )
+            raise InvalidRequestClientError("LLM returned an empty response")
 
         usage = response.usage
 
@@ -201,12 +169,7 @@ class OpenAICompatibleClient:
 
         return LLMResponse(
             content=content,
-            model=(
-                response.model
-                or self._model_name
-            ),
+            model=(response.model or self._model_name),
             usage=client_usage,
-            finish_reason=(
-                choice.finish_reason
-            ),
+            finish_reason=(choice.finish_reason),
         )

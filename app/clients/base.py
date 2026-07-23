@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Protocol
 
+
 @dataclass(frozen=True)
 class ClientTokenUsage:
     """Provider token usage."""
@@ -10,6 +11,7 @@ class ClientTokenUsage:
     prompt_tokens: int = 0
     completion_tokens: int = 0
     total_tokens: int = 0
+
 
 @dataclass(frozen=True)
 class LLMResponse:
@@ -19,6 +21,7 @@ class LLMResponse:
     model: str
     usage: ClientTokenUsage
     finish_reason: str | None = None
+
 
 class LLMClient(Protocol):
     """

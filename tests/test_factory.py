@@ -9,6 +9,7 @@ from app.clients.mock_client import (
 )
 from app.config import Settings
 
+
 def test_factory_creates_mock_client() -> None:
     settings = Settings(
         llm_provider="mock",
@@ -22,6 +23,7 @@ def test_factory_creates_mock_client() -> None:
         client,
         MockLLMClient,
     )
+
 
 def test_factory_creates_deepseek_client() -> None:
     settings = Settings(

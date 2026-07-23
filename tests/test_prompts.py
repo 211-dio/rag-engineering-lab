@@ -8,22 +8,24 @@ from app.prompts.question_analysis import (
     build_repair_prompt,
 )
 
+
 def test_prompt_metadata() -> None:
     assert PROMPT_NAME == "question_analysis"
     assert PROMPT_VERSION == "v1"
 
+
 def test_analysis_prompt_contains_question() -> None:
-    prompt = build_analysis_prompt(
-        "什么是RAG？"
-    )
+    prompt = build_analysis_prompt("什么是RAG？")
 
     assert "什么是RAG？" in prompt
     assert "difficulty" in prompt
     assert "keywords" in prompt
 
+
 def test_empty_question_is_rejected() -> None:
     with pytest.raises(PromptBuildError):
         build_analysis_prompt("   ")
+
 
 def test_repair_prompt_contains_error() -> None:
     prompt = build_repair_prompt(

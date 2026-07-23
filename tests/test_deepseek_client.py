@@ -3,6 +3,7 @@ import pytest
 from app.clients.deepseek_client import DeepSeekClient
 from app.exceptions import InvalidRequestClientError
 
+
 def create_client(
     api_key: str = "test-api-key",
     model_name: str = "deepseek-chat",
@@ -17,10 +18,12 @@ def create_client(
         max_tokens=2048,
     )
 
+
 def test_deepseek_client_can_be_created() -> None:
     client = create_client()
 
     assert client.model_name == "deepseek-chat"
+
 
 def test_deepseek_reasoner_can_be_created() -> None:
     client = create_client(
@@ -29,6 +32,7 @@ def test_deepseek_reasoner_can_be_created() -> None:
 
     assert client.model_name == "deepseek-reasoner"
 
+
 def test_empty_api_key_is_rejected() -> None:
     with pytest.raises(
         ValueError,
@@ -36,12 +40,14 @@ def test_empty_api_key_is_rejected() -> None:
     ):
         create_client(api_key="")
 
+
 def test_whitespace_api_key_is_rejected() -> None:
     with pytest.raises(
         ValueError,
         match="API key must not be empty",
     ):
         create_client(api_key="   ")
+
 
 def test_invalid_model_is_rejected() -> None:
     with pytest.raises(
@@ -51,6 +57,7 @@ def test_invalid_model_is_rejected() -> None:
         create_client(
             model_name="unknown-model",
         )
+
 
 def test_empty_system_prompt_is_rejected() -> None:
     client = create_client()
@@ -66,6 +73,7 @@ def test_empty_system_prompt_is_rejected() -> None:
             json_mode=True,
         )
 
+
 def test_empty_user_prompt_is_rejected() -> None:
     client = create_client()
 
@@ -79,6 +87,7 @@ def test_empty_user_prompt_is_rejected() -> None:
             timeout=10,
             json_mode=True,
         )
+
 
 def test_invalid_timeout_is_rejected() -> None:
     client = create_client()

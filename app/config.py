@@ -8,6 +8,7 @@ from pydantic_settings import (
     SettingsConfigDict,
 )
 
+
 class Settings(BaseSettings):
     """Application configuration."""
 
@@ -25,9 +26,7 @@ class Settings(BaseSettings):
         "CRITICAL",
     ] = "INFO"
 
-    input_file: Path = Path(
-        "data/evaluation_questions.json"
-    )
+    input_file: Path = Path("data/evaluation_questions.json")
 
     output_dir: Path = Path("data/results")
     log_dir: Path = Path("logs")
@@ -39,9 +38,7 @@ class Settings(BaseSettings):
 
     deepseek_api_key: str | None = None
 
-    deepseek_base_url: str = (
-        "https://api.deepseek.com"
-    )
+    deepseek_base_url: str = "https://api.deepseek.com"
 
     model_name: str = "mock-model"
 
@@ -55,6 +52,12 @@ class Settings(BaseSettings):
         default=2,
         ge=0,
         le=5,
+    )
+
+    max_workers: int = Field(
+        default=4,
+        ge=1,
+        le=16,
     )
 
     retry_base_delay: float = Field(
@@ -87,6 +90,12 @@ class Settings(BaseSettings):
         le=2,
     )
 
+    max_concurrency: int = Field(
+        default=4,
+        ge=1,
+        le=16,
+    )
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
@@ -96,33 +105,23 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_settings(self) -> "Settings":
-        if (
-            self.retry_base_delay
-            > self.retry_max_delay
-        ):
+        if self.retry_base_delay > self.retry_max_delay:
             raise ValueError(
-                "RETRY_BASE_DELAY must not be greater "
-                "than RETRY_MAX_DELAY"
+                "RETRY_BASE_DELAY must not be greater than RETRY_MAX_DELAY"
             )
 
         if self.llm_provider == "mock":
             if self.model_name != "mock-model":
-                raise ValueError(
-                    "MODEL_NAME must be mock-model when "
-                    "LLM_PROVIDER=mock"
-                )
+                raise ValueError("MODEL_NAME must be mock-model when LLM_PROVIDER=mock")
 
         if self.llm_provider == "deepseek":
             if not self.deepseek_api_key:
                 raise ValueError(
-                    "DEEPSEEK_API_KEY is required when "
-                    "LLM_PROVIDER=deepseek"
+                    "DEEPSEEK_API_KEY is required when LLM_PROVIDER=deepseek"
                 )
 
             if not self.deepseek_api_key.strip():
-                raise ValueError(
-                    "DEEPSEEK_API_KEY must not be empty"
-                )
+                raise ValueError("DEEPSEEK_API_KEY must not be empty")
 
             if self.model_name not in {
                 "deepseek-chat",
@@ -135,6 +134,7 @@ class Settings(BaseSettings):
                 )
 
         return self
+
 
 @lru_cache
 def get_settings() -> Settings:

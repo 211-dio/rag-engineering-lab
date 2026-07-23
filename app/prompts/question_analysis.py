@@ -24,13 +24,11 @@ SYSTEM_PROMPT = """
 
 OUTPUT_SCHEMA = {
     "topic": "问题所属主题，字符串",
-    "difficulty": (
-        "难度，只能是beginner、"
-        "intermediate或advanced"
-    ),
+    "difficulty": ("难度，只能是beginner、intermediate或advanced"),
     "keywords": "1到8个关键词组成的字符串数组",
     "answer": "对用户问题的准确、简洁回答",
 }
+
 
 def build_analysis_prompt(
     question: str,
@@ -40,9 +38,7 @@ def build_analysis_prompt(
     cleaned = question.strip()
 
     if not cleaned:
-        raise PromptBuildError(
-            "Question must not be empty"
-        )
+        raise PromptBuildError("Question must not be empty")
 
     schema_text = json.dumps(
         OUTPUT_SCHEMA,
@@ -66,6 +62,7 @@ def build_analysis_prompt(
 请只返回合法JSON对象。
 """.strip()
 
+
 def build_repair_prompt(
     original_question: str,
     invalid_output: str,
@@ -77,9 +74,7 @@ def build_repair_prompt(
     cleaned_output = invalid_output.strip()
 
     if not cleaned_question:
-        raise PromptBuildError(
-            "Original question must not be empty"
-        )
+        raise PromptBuildError("Original question must not be empty")
 
     if not cleaned_output:
         cleaned_output = "<empty_output>"

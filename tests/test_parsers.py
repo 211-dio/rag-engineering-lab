@@ -20,44 +20,40 @@ VALID_JSON = """
 }
 """.strip()
 
+
 def test_strip_json_fence() -> None:
     fenced = f"```json\n{VALID_JSON}\n```"
 
     assert strip_json_fence(fenced) == VALID_JSON
 
+
 def test_parse_valid_json() -> None:
-    result = parse_question_analysis(
-        VALID_JSON
-    )
+    result = parse_question_analysis(VALID_JSON)
 
     assert result.topic == "RAG"
-    assert (
-        result.difficulty
-        == Difficulty.BEGINNER
-    )
+    assert result.difficulty == Difficulty.BEGINNER
+
 
 def test_parse_fenced_json() -> None:
-    result = parse_question_analysis(
-        f"```json\n{VALID_JSON}\n```"
-    )
+    result = parse_question_analysis(f"```json\n{VALID_JSON}\n```")
 
     assert result.answer
 
+
 def test_empty_output_is_rejected() -> None:
-    with pytest.raises(
-        EmptyModelOutputError
-    ):
+    with pytest.raises(EmptyModelOutputError):
         parse_question_analysis("   ")
+
 
 def test_invalid_json_is_rejected() -> None:
     with pytest.raises(JsonParseError):
-        parse_question_analysis(
-            '{"topic": "RAG"'
-        )
+        parse_question_analysis('{"topic": "RAG"')
+
 
 def test_json_array_is_rejected() -> None:
     with pytest.raises(JsonParseError):
         parse_question_analysis("[]")
+
 
 def test_missing_field_is_rejected() -> None:
     content = """
@@ -68,10 +64,9 @@ def test_missing_field_is_rejected() -> None:
     }
     """
 
-    with pytest.raises(
-        SchemaValidationError
-    ):
+    with pytest.raises(SchemaValidationError):
         parse_question_analysis(content)
+
 
 def test_invalid_difficulty_is_rejected() -> None:
     content = """
@@ -83,10 +78,9 @@ def test_invalid_difficulty_is_rejected() -> None:
     }
     """
 
-    with pytest.raises(
-        SchemaValidationError
-    ):
+    with pytest.raises(SchemaValidationError):
         parse_question_analysis(content)
+
 
 def test_empty_keywords_are_rejected() -> None:
     content = """
@@ -98,7 +92,5 @@ def test_empty_keywords_are_rejected() -> None:
     }
     """
 
-    with pytest.raises(
-        SchemaValidationError
-    ):
+    with pytest.raises(SchemaValidationError):
         parse_question_analysis(content)

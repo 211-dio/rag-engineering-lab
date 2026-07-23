@@ -7,6 +7,7 @@ from scripts.generate_report import (
     load_result_file,
 )
 
+
 def make_sample_data() -> dict:
     return {
         "generated_at": "2026-07-19T16:38:15+08:00",
@@ -61,6 +62,7 @@ def make_sample_data() -> dict:
         ],
     }
 
+
 def test_build_report_contains_core_metrics():
     data = make_sample_data()
 
@@ -74,6 +76,7 @@ def test_build_report_contains_core_metrics():
     assert "injection-001" in report
     assert "失败记录" in report
     assert "Prompt Injection 检查" in report
+
 
 def test_generate_report_creates_output_file(tmp_path: Path):
     input_path = tmp_path / "result.json"
@@ -92,6 +95,7 @@ def test_generate_report_creates_output_file(tmp_path: Path):
     assert "LLM 结构化输出评测报告" in report
     assert "测试回答" not in report
 
+
 def test_load_result_file_rejects_invalid_root(tmp_path: Path):
     input_path = tmp_path / "invalid.json"
     input_path.write_text(
@@ -105,6 +109,7 @@ def test_load_result_file_rejects_invalid_root(tmp_path: Path):
         assert "根节点必须是 JSON 对象" in str(exc)
     else:
         raise AssertionError("应该抛出 ValueError")
+
 
 def test_empty_results_do_not_divide_by_zero():
     data = {

@@ -7,11 +7,13 @@ from pydantic import (
     model_validator,
 )
 
+
 class RunStatus(str, Enum):
     """Question execution status."""
 
     SUCCESS = "success"
     FAILED = "failed"
+
 
 class Difficulty(str, Enum):
     """Question difficulty level."""
@@ -20,12 +22,11 @@ class Difficulty(str, Enum):
     INTERMEDIATE = "intermediate"
     ADVANCED = "advanced"
 
+
 class Question(BaseModel):
     """One input question."""
 
-    model_config = ConfigDict(
-        str_strip_whitespace=True
-    )
+    model_config = ConfigDict(str_strip_whitespace=True)
 
     id: str = Field(
         min_length=1,
@@ -36,6 +37,7 @@ class Question(BaseModel):
         min_length=1,
         max_length=10000,
     )
+
 
 class QuestionAnalysis(BaseModel):
     """Structured question analysis."""
@@ -84,13 +86,11 @@ class QuestionAnalysis(BaseModel):
             normalized.append(cleaned)
 
         if not normalized:
-            raise ValueError(
-                "keywords must contain at least one "
-                "non-empty item"
-            )
+            raise ValueError("keywords must contain at least one non-empty item")
 
         self.keywords = normalized
         return self
+
 
 class TokenUsage(BaseModel):
     """Normalized token usage."""
@@ -115,19 +115,11 @@ class TokenUsage(BaseModel):
         other: "TokenUsage",
     ) -> "TokenUsage":
         return TokenUsage(
-            prompt_tokens=(
-                self.prompt_tokens
-                + other.prompt_tokens
-            ),
-            completion_tokens=(
-                self.completion_tokens
-                + other.completion_tokens
-            ),
-            total_tokens=(
-                self.total_tokens
-                + other.total_tokens
-            ),
+            prompt_tokens=(self.prompt_tokens + other.prompt_tokens),
+            completion_tokens=(self.completion_tokens + other.completion_tokens),
+            total_tokens=(self.total_tokens + other.total_tokens),
         )
+
 
 class GenerationResult(BaseModel):
     """Result for one question."""
@@ -160,9 +152,7 @@ class GenerationResult(BaseModel):
         ge=0,
     )
 
-    usage: TokenUsage = Field(
-        default_factory=TokenUsage
-    )
+    usage: TokenUsage = Field(default_factory=TokenUsage)
 
     finish_reason: str | None = None
     error_type: str | None = None
@@ -174,24 +164,17 @@ class GenerationResult(BaseModel):
     ) -> "GenerationResult":
         if self.status == RunStatus.SUCCESS:
             if self.parsed_answer is None:
-                raise ValueError(
-                    "Successful result must contain "
-                    "parsed_answer"
-                )
+                raise ValueError("Successful result must contain parsed_answer")
 
             if self.error is not None:
-                raise ValueError(
-                    "Successful result must not contain "
-                    "an error"
-                )
+                raise ValueError("Successful result must not contain an error")
 
         if self.status == RunStatus.FAILED:
             if not self.error:
-                raise ValueError(
-                    "Failed result must contain an error"
-                )
+                raise ValueError("Failed result must contain an error")
 
         return self
+
 
 class EvaluationSummary(BaseModel):
     """Evaluation summary for one batch."""
@@ -206,23 +189,47 @@ class EvaluationSummary(BaseModel):
     repair_used: int = Field(ge=0)
     repair_success: int = Field(ge=0)
 
-    success_rate: float = Field(ge=0, le=1)
+    success_rate: float = Field(
+        ge=0,
+        le=1,
+    )
+
     json_parse_success_rate: float = Field(
         ge=0,
         le=1,
     )
+
     schema_success_rate: float = Field(
         ge=0,
         le=1,
     )
+
     repair_success_rate: float = Field(
         ge=0,
         le=1,
     )
 
-    average_latency_ms: float = Field(ge=0)
-    average_total_tokens: float = Field(ge=0)
-    total_tokens: int = Field(ge=0)
+    average_latency_ms: float = Field(
+        ge=0
+    )
+
+    average_total_tokens: float = Field(
+        ge=0
+    )
+
+    total_tokens: int = Field(
+        ge=0
+    )
+
+    batch_latency_ms: float = Field(
+        default=0.0,
+        ge=0,
+    )
+
+    throughput_per_second: float = Field(
+        default=0.0,
+        ge=0,
+    )
 
 class BatchOutput(BaseModel):
     """Complete saved batch output."""

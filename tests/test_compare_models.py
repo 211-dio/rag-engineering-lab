@@ -9,6 +9,7 @@ from scripts.compare_models import (
     compare_models,
 )
 
+
 def make_result(
     model: str,
     average_latency_ms: float,
@@ -16,9 +17,7 @@ def make_result(
     total_tokens: int,
 ) -> dict:
     return {
-        "generated_at": (
-            "2026-07-21T12:00:00+08:00"
-        ),
+        "generated_at": ("2026-07-21T12:00:00+08:00"),
         "provider": "deepseek",
         "model": model,
         "prompt_name": "question_analysis",
@@ -35,12 +34,8 @@ def make_result(
             "json_parse_success_rate": 1.0,
             "schema_success_rate": 1.0,
             "repair_success_rate": 0.0,
-            "average_latency_ms": (
-                average_latency_ms
-            ),
-            "average_total_tokens": (
-                average_total_tokens
-            ),
+            "average_latency_ms": (average_latency_ms),
+            "average_total_tokens": (average_total_tokens),
             "total_tokens": total_tokens,
         },
         "results": [
@@ -67,6 +62,7 @@ def make_result(
         ],
     }
 
+
 def test_build_comparison_report() -> None:
     chat = make_result(
         model="deepseek-chat",
@@ -89,10 +85,7 @@ def test_build_comparison_report() -> None:
         second_source="reasoner.json",
     )
 
-    assert (
-        "# DeepSeek 模型对比评测报告"
-        in report
-    )
+    assert "# DeepSeek 模型对比评测报告" in report
     assert "deepseek-chat" in report
     assert "deepseek-reasoner" in report
     assert "100.00%" in report
@@ -101,16 +94,13 @@ def test_build_comparison_report() -> None:
     assert "更适合作为默认模型" in report
     assert "不能据此判断哪个模型推理能力更强" in report
 
+
 def test_compare_models_creates_report(
     tmp_path: Path,
 ) -> None:
     chat_path = tmp_path / "chat.json"
     reasoner_path = tmp_path / "reasoner.json"
-    output_path = (
-        tmp_path
-        / "reports"
-        / "comparison.md"
-    )
+    output_path = tmp_path / "reports" / "comparison.md"
 
     chat_path.write_text(
         json.dumps(
@@ -154,6 +144,7 @@ def test_compare_models_creates_report(
     assert "deepseek-chat" in report
     assert "deepseek-reasoner" in report
 
+
 def test_same_model_is_rejected() -> None:
     first = make_result(
         "deepseek-chat",
@@ -179,6 +170,7 @@ def test_same_model_is_rejected() -> None:
             "first.json",
             "second.json",
         )
+
 
 def test_different_question_sets_are_rejected() -> None:
     first = make_result(
@@ -208,6 +200,7 @@ def test_different_question_sets_are_rejected() -> None:
             "second.json",
         )
 
+
 def test_calculate_reduction() -> None:
     reduction = calculate_reduction(
         baseline=200,
@@ -215,6 +208,7 @@ def test_calculate_reduction() -> None:
     )
 
     assert reduction == 0.25
+
 
 def test_zero_baseline_reduction() -> None:
     assert calculate_reduction(0, 0) == 0
