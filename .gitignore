@@ -28,5 +28,8 @@ data/indexes/
 # Generated raw results
 data/results/*.json
 
+# Generated RAG indexes
 data/indexes/
+
+# Generated evaluation results
 data/evaluation/generated/
