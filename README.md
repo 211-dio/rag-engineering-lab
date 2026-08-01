@@ -1,114 +1,58 @@
-# Week 1 LLM Playground
+# RAG Engineering Lab
 
-一个使用 DeepSeek API 实现的工程化大模型调用项目。
+一个基于 Python 构建的可评测 RAG 知识库问答系统，覆盖文档加载与分块、本地 Embedding、持久化向量索引、语义检索、检索评测、结构化输出、失败重试和结果分析。
 
-## 功能
+## 核心能力
 
-- DeepSeek与Mock客户端切换
-- Pydantic配置校验
-- 请求超时
-- 有限重试
-- 指数退避与Jitter
-- Prompt模板和版本管理
-- JSON结构化输出
-- Pydantic Schema校验
-- 最多一次格式修复
-- Token、延迟和尝试次数统计
-- 批量结果评测
-- JSON结果保存
-- 单元测试
+### RAG 检索
 
-## Day 4：结构化输出与真实 API 评测
+- Markdown、TXT 文档加载与分块
+- 基于 BGE 的中文文本向量化
+- 基于 NumPy 的持久化向量索引
+- 余弦相似度与 Top-K 检索
+- 相似度阈值过滤
+- 元数据精确过滤
+- 检索结果来源去重
+- 索引构建、保存与重新加载
 
-### 今日完成
+### 检索评测
 
-- 完成 DeepSeek 真实 API 接入
-- 支持 deepseek-chat 和 deepseek-reasoner
-- 增加 base_url、temperature、max_tokens 配置
-- 实现 JSON 结构化输出
-- 使用 Pydantic 完成结果校验
-- 增加结构化输出失败后的自动修复
-- 区分网络重试次数与格式修复次数
-- 记录模型响应延迟和 Token 用量
-- 实现批量评测与汇总指标
-- 增加 JSON 解析成功率和 Schema 成功率
-- 增加修复使用率与修复成功率
-- 更新 DeepSeek 客户端单元测试
-- 完成真实 DeepSeek API 冒烟验证
-- 准备 10 条分层评测问题
-- 增加 Prompt Injection 测试样例
+- 支持有答案与无答案测试集
+- 统计 Hit@K 和 MRR
+- 统计无答案问题拒答准确率
+- 支持不同 Top-K 和相似度阈值对比
+- 保存结构化评测结果
 
-### 验证结果
+### LLM 调用
 
-- Provider：DeepSeek
-- Model：deepseek-reasoner
-- 真实 API 调用成功
-- JSON 解析成功
-- Schema 校验成功
-- 网络请求次数：1
-- 修复次数：0
-- 响应延迟：约 2.39 秒
-- Token 用量：399
+- DeepSeek 与 Mock 客户端切换
+- 支持 `deepseek-chat` 和 `deepseek-reasoner`
+- 请求超时与有限重试
+- 指数退避与 Jitter
+- Prompt 模板和版本管理
+- JSON Mode 与 Pydantic Schema 校验
+- 结构化输出失败后最多修复一次
+- 记录延迟、Token 和请求次数
 
-### 工程收获
+### 工程能力
 
-- 单元测试与真实 API 集成测试应分离
-- API Key 必须通过环境变量管理
-- LLM 输出不能直接使用，必须经过解析与 Schema 校验
-- 网络失败重试与内容格式修复是两种不同机制
-- 评测结果需要同时记录质量、延迟和成本指标
-## Day 6：模型对比评测
+- Pydantic Settings 配置管理
+- 环境变量管理 API Key
+- 统一异常体系
+- 控制台与文件日志
+- JSON 批量评测结果
+- Markdown 评测报告
+- pytest 单元测试
+- Mock 客户端隔离真实 API
 
-### 今日完成
+## 系统流程
 
-- 完成 deepseek-chat 与 deepseek-reasoner 对比评测
-- 校验两个结果文件的问题集合一致
-- 对比结构化输出成功率、延迟和 Token 用量
-- 自动生成 Markdown 模型对比报告
-- 增加模型对比脚本单元测试
+### 索引构建
 
-### 对比结果
-
-| 指标 | deepseek-chat | deepseek-reasoner |
-|---|---:|---:|
-| 成功率 | 100% | 100% |
-| JSON 解析成功率 | 100% | 100% |
-| Schema 成功率 | 100% | 100% |
-| 平均延迟 | 1584.64 ms | 2155.91 ms |
-| 平均 Token | 362.00 | 452.10 |
-| Token 总量 | 3620 | 4521 |
-
-### 结论
-
-在当前 10 条结构化问答任务中，两个模型的结构化输出稳定性持平。
-deepseek-chat 的延迟和 Token 用量更低，因此更适合作为默认模型。
-
-当前评测尚未包含答案正确性评分，不能据此判断两个模型的推理能力强弱。
-
-### 运行方式
-
-```powershell
-python -m scripts.compare_models `
-  data\results\structured_results_20260721_123308.json `
-  data\results\structured_results_20260721_124747.json
-```
-
-## 批量评测与报告生成
-
-### 运行评测
-
-```bash
-python -m app.main
-```
-
-## 并发批量评测
-
-项目支持通过线程池并发执行大模型评测请求。
-
-### 配置
-
-在 `.env` 中设置：
-
-```dotenv
-MAX_CONCURRENCY=4
-```
+```text
+知识文档
+    -> 文档加载
+    -> 文本分块
+    -> BGE Embedding
+    -> NumPy 向量索引
+    -> 索引持久化

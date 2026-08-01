@@ -37,6 +37,37 @@ class MockLLMClient:
         timeout: float,
         json_mode: bool = False,
     ) -> LLMResponse:
+        if (
+                "grounded_rag_answer"
+                in system_prompt
+                or "citations"
+                in system_prompt
+        ):
+            content = json.dumps(
+                {
+                    "answer": (
+                        "根据知识库内容，可以通过明确 "
+                        "JSON Schema 并执行字段校验来提高 "
+                        "结构化输出稳定性。[S1]"
+                    ),
+                    "citations": ["S1"],
+                    "refused": False,
+                    "reason": None,
+                },
+                ensure_ascii=False,
+            )
+
+            return LLMResponse(
+                content=content,
+                model=self.model_name,
+                usage=ClientTokenUsage(
+                    prompt_tokens=100,
+                    completion_tokens=60,
+                    total_tokens=160,
+                ),
+                finish_reason="stop",
+            )
+        
         if not system_prompt.strip():
             raise InvalidRequestClientError("System prompt must not be empty")
 
