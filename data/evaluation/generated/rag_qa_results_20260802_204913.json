@@ -1,0 +1,196 @@
+{
+  "generated_at": "2026-08-02T20:49:13.760389+08:00",
+  "top_k": 2,
+  "min_score": 0.4,
+  "summary": {
+    "total": 9,
+    "passed": 9,
+    "answerable_total": 6,
+    "answerable_passed": 6,
+    "unanswerable_total": 3,
+    "correctly_refused": 3,
+    "valid_citation_cases": 6,
+    "source_matched_cases": 6,
+    "avoided_llm_calls": 3,
+    "answerable_success_rate": 1.0,
+    "refusal_accuracy": 1.0,
+    "citation_validity_rate": 1.0,
+    "source_accuracy": 1.0,
+    "overall_accuracy": 1.0,
+    "llm_call_avoidance_rate": 1.0,
+    "average_latency_ms": 1058.552911104117
+  },
+  "results": [
+    {
+      "case_id": "rag-001",
+      "question": "RAG 是什么？",
+      "answerable": true,
+      "refused": false,
+      "expected_sources": [
+        "rag_intro.md"
+      ],
+      "cited_sources": [
+        "rag_intro.md"
+      ],
+      "citations": [
+        "S1"
+      ],
+      "source_matched": true,
+      "citations_valid": true,
+      "llm_called": true,
+      "latency_ms": 2207.3205999913625,
+      "passed": true,
+      "answer": "RAG 是 Retrieval-Augmented Generation 的缩写，中文通常称为检索增强生成。[S1]"
+    },
+    {
+      "case_id": "rag-002",
+      "question": "RAG 为什么不需要重新训练模型？",
+      "answerable": true,
+      "refused": false,
+      "expected_sources": [
+        "rag_intro.md"
+      ],
+      "cited_sources": [
+        "rag_intro.md"
+      ],
+      "citations": [
+        "S1"
+      ],
+      "source_matched": true,
+      "citations_valid": true,
+      "llm_called": true,
+      "latency_ms": 1638.9384999929462,
+      "passed": true,
+      "answer": "因为 RAG 系统会先从外部知识库中检索与问题相关的内容，再把检索结果交给大语言模型生成答案，因此可以在不重新训练模型的情况下接入企业内部知识 [S1]。"
+    },
+    {
+      "case_id": "rag-003",
+      "question": "什么技术可以降低大模型的部分幻觉风险？",
+      "answerable": true,
+      "refused": false,
+      "expected_sources": [
+        "rag_intro.md"
+      ],
+      "cited_sources": [
+        "rag_intro.md"
+      ],
+      "citations": [
+        "S1"
+      ],
+      "source_matched": true,
+      "citations_valid": true,
+      "llm_called": true,
+      "latency_ms": 1341.250299999956,
+      "passed": true,
+      "answer": "RAG（检索增强生成）技术可以降低大模型的部分幻觉风险 [S1]。"
+    },
+    {
+      "case_id": "prompt-001",
+      "question": "Prompt 工程是什么？",
+      "answerable": true,
+      "refused": false,
+      "expected_sources": [
+        "prompt_engineering.md"
+      ],
+      "cited_sources": [
+        "prompt_engineering.md"
+      ],
+      "citations": [
+        "S1"
+      ],
+      "source_matched": true,
+      "citations_valid": true,
+      "llm_called": true,
+      "latency_ms": 1295.5137999961153,
+      "passed": true,
+      "answer": "Prompt 工程是通过设计输入指令，引导大语言模型稳定完成任务的方法。[S1]"
+    },
+    {
+      "case_id": "prompt-002",
+      "question": "如何让大模型稳定返回 JSON？",
+      "answerable": true,
+      "refused": false,
+      "expected_sources": [
+        "prompt_engineering.md"
+      ],
+      "cited_sources": [
+        "prompt_engineering.md"
+      ],
+      "citations": [
+        "S1"
+      ],
+      "source_matched": true,
+      "citations_valid": true,
+      "llm_called": true,
+      "latency_ms": 1513.086499995552,
+      "passed": true,
+      "answer": "根据知识片段，让大模型稳定返回 JSON 需要结合明确的字段约束、JSON 格式要求和程序侧 Schema 校验 [S1]。"
+    },
+    {
+      "case_id": "prompt-003",
+      "question": "结构化输出需要使用什么方式校验字段？",
+      "answerable": true,
+      "refused": false,
+      "expected_sources": [
+        "prompt_engineering.md"
+      ],
+      "cited_sources": [
+        "prompt_engineering.md"
+      ],
+      "citations": [
+        "S1"
+      ],
+      "source_matched": true,
+      "citations_valid": true,
+      "llm_called": true,
+      "latency_ms": 1502.7750999724958,
+      "passed": true,
+      "answer": "结构化输出通常需要结合明确的字段约束、JSON 格式要求和程序侧 Schema 校验。[S1]"
+    },
+    {
+      "case_id": "unknown-001",
+      "question": "公司的年假审批流程是什么？",
+      "answerable": false,
+      "refused": true,
+      "expected_sources": [],
+      "cited_sources": [],
+      "citations": [],
+      "source_matched": false,
+      "citations_valid": true,
+      "llm_called": false,
+      "latency_ms": 10.408100002678111,
+      "passed": true,
+      "answer": "知识库中没有足够依据回答该问题。"
+    },
+    {
+      "case_id": "unknown-002",
+      "question": "如何申请公司的差旅报销？",
+      "answerable": false,
+      "refused": true,
+      "expected_sources": [],
+      "cited_sources": [],
+      "citations": [],
+      "source_matched": false,
+      "citations_valid": true,
+      "llm_called": false,
+      "latency_ms": 8.708600013051182,
+      "passed": true,
+      "answer": "知识库中没有足够依据回答该问题。"
+    },
+    {
+      "case_id": "unknown-003",
+      "question": "OPPO 手机的售后维修政策是什么？",
+      "answerable": false,
+      "refused": true,
+      "expected_sources": [],
+      "cited_sources": [],
+      "citations": [],
+      "source_matched": false,
+      "citations_valid": true,
+      "llm_called": false,
+      "latency_ms": 8.974699972895905,
+      "passed": true,
+      "answer": "知识库中没有足够依据回答该问题。"
+    }
+  ]
+}

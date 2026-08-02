@@ -59,30 +59,45 @@ def parse_args() -> argparse.Namespace:
 
     return parser.parse_args()
 
-def main() -> None:
-    args = parse_args()
-    settings = get_settings()
-
+def create_retriever(
+    local_files_only: bool = False,
+    index_dir: Path = Path(
+        "data/indexes/default"
+    ),
+    embedding_model_name: str = (
+        "BAAI/bge-small-zh-v1.5"
+    ),
+    top_k: int = 2,
+    min_score: float = 0.45,
+) -> Retriever:
     embedding_model = (
         SentenceTransformerEmbedding(
-            model_name=(
-                args.embedding_model
-            ),
-            local_files_only=(
-                args.local_files_only
-            ),
+            model_name=embedding_model_name,
+            local_files_only=local_files_only,
         )
     )
 
     vector_store = VectorStore.load(
-        directory=args.index_dir,
+        directory=index_dir,
         embedding_model=embedding_model,
     )
 
-    retriever = Retriever(
+    return Retriever(
         vector_store=vector_store,
-        default_top_k=args.top_k,
-        default_min_score=args.min_score,
+        default_top_k=top_k,
+        default_min_score=min_score,
+    )
+
+def main() -> None:
+    args = parse_args()
+    settings = get_settings()
+
+    retriever = create_retriever(
+        local_files_only=args.local_files_only,
+        index_dir=args.index_dir,
+        embedding_model_name=args.embedding_model,
+        top_k=args.top_k,
+        min_score=args.min_score,
     )
 
     client = create_llm_client(settings)
@@ -95,6 +110,8 @@ def main() -> None:
         top_k=args.top_k,
         min_score=args.min_score,
     )
+
+    # 保留原来的打印代码
 
     print()
     print("===== RAG Answer =====")

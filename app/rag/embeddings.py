@@ -29,6 +29,7 @@ class SentenceTransformerEmbedding:
         model_name: str = "BAAI/bge-small-zh-v1.5",
         batch_size: int = 32,
         device: str | None = None,
+        local_files_only: bool = False,
     ) -> None:
         if not model_name.strip():
             raise ValueError(
@@ -49,6 +50,7 @@ class SentenceTransformerEmbedding:
         self._model = SentenceTransformer(
             model_name,
             device=device,
+            local_files_only=local_files_only,
         )
 
     @property
