@@ -25,7 +25,8 @@ def main() -> None:
     parser.add_argument(
         "--min-score",
         type=float,
-        default=0.45,
+    default=0.40,
+    help="Minimum retrieval similarity score",
     )
     parser.add_argument(
         "--local-files-only",
