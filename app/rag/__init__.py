@@ -25,6 +25,9 @@ from app.rag.retrievers import (
     MockRetriever,
     Retriever,
 )
+from app.rag.dataset import (
+    load_eval_cases,
+)
 
 __all__ = [
     "MockRetriever",
@@ -40,4 +43,5 @@ __all__ = [
     "hit_at_k",
     "reciprocal_rank",
     "run_retrieval_evaluation",
+    "load_eval_cases",
 ]

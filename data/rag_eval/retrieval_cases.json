@@ -1,0 +1,27 @@
+[
+  {
+    "case_id": "rag-basic-001",
+    "question": "什么是检索增强生成？",
+    "case_type": "answerable",
+    "expected_source_ids": [
+      "doc-rag-intro"
+    ],
+    "should_refuse": false
+  },
+  {
+    "case_id": "rag-basic-002",
+    "question": "RAG 为什么需要向量检索？",
+    "case_type": "answerable",
+    "expected_source_ids": [
+      "doc-vector-search"
+    ],
+    "should_refuse": false
+  },
+  {
+    "case_id": "rag-unknown-001",
+    "question": "知识库中不存在的测试问题",
+    "case_type": "unanswerable",
+    "expected_source_ids": [],
+    "should_refuse": true
+  }
+]
