@@ -143,3 +143,16 @@ class RetrievalEvaluationSummary(BaseModel):
     k: int = Field(
         ge=1,
     )
+
+class RetrievalEvaluationOutput(BaseModel):
+    """一次批量检索评测的完整输出。"""
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+
+    summary: RetrievalEvaluationSummary
+
+    results: list[RAGEvalResult] = Field(
+        default_factory=list,
+    )

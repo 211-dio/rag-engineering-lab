@@ -3,8 +3,12 @@
 from app.rag.eval_models import (
     RAGEvalCase,
     RAGEvalResult,
+    RetrievalEvaluationOutput,
     RetrievalEvaluationSummary,
     RetrievedDocument,
+)
+from app.rag.eval_runner import (
+    run_retrieval_evaluation,
 )
 from app.rag.eval_service import (
     build_retrieval_eval_result,
@@ -26,6 +30,7 @@ __all__ = [
     "MockRetriever",
     "RAGEvalCase",
     "RAGEvalResult",
+    "RetrievalEvaluationOutput",
     "RetrievalEvaluationSummary",
     "RetrievedDocument",
     "Retriever",
@@ -34,4 +39,5 @@ __all__ = [
     "evaluate_retrieval",
     "hit_at_k",
     "reciprocal_rank",
+    "run_retrieval_evaluation",
 ]
