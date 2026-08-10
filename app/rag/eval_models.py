@@ -114,3 +114,32 @@ class RAGEvalResult(BaseModel):
 
     error_type: str | None = None
     error: str | None = None
+
+class RetrievalEvaluationSummary(BaseModel):
+    """批量检索评测汇总。"""
+
+    total_cases: int = Field(
+        ge=0,
+    )
+
+    evaluated_cases: int = Field(
+        ge=0,
+    )
+
+    hit_count: int = Field(
+        ge=0,
+    )
+
+    hit_rate_at_k: float = Field(
+        ge=0,
+        le=1,
+    )
+
+    mean_reciprocal_rank: float = Field(
+        ge=0,
+        le=1,
+    )
+
+    k: int = Field(
+        ge=1,
+    )
