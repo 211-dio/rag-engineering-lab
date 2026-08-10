@@ -17,12 +17,18 @@ from app.rag.retrieval_metrics import (
 from app.rag.retrieval_summary import (
     build_retrieval_summary,
 )
+from app.rag.retrievers import (
+    MockRetriever,
+    Retriever,
+)
 
 __all__ = [
+    "MockRetriever",
     "RAGEvalCase",
     "RAGEvalResult",
     "RetrievalEvaluationSummary",
     "RetrievedDocument",
+    "Retriever",
     "build_retrieval_eval_result",
     "build_retrieval_summary",
     "evaluate_retrieval",
