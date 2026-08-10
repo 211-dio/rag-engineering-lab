@@ -1,5 +1,8 @@
 """RAG evaluation components."""
 
+from app.rag.dataset import (
+    load_eval_cases,
+)
 from app.rag.eval_models import (
     RAGEvalCase,
     RAGEvalResult,
@@ -13,6 +16,11 @@ from app.rag.eval_runner import (
 from app.rag.eval_service import (
     build_retrieval_eval_result,
 )
+from app.rag.offline_eval import (
+    build_demo_retriever,
+    run_offline_retrieval_evaluation,
+    save_retrieval_evaluation,
+)
 from app.rag.retrieval_metrics import (
     evaluate_retrieval,
     hit_at_k,
@@ -25,9 +33,6 @@ from app.rag.retrievers import (
     MockRetriever,
     Retriever,
 )
-from app.rag.dataset import (
-    load_eval_cases,
-)
 
 __all__ = [
     "MockRetriever",
@@ -37,11 +42,14 @@ __all__ = [
     "RetrievalEvaluationSummary",
     "RetrievedDocument",
     "Retriever",
+    "build_demo_retriever",
     "build_retrieval_eval_result",
     "build_retrieval_summary",
     "evaluate_retrieval",
     "hit_at_k",
-    "reciprocal_rank",
-    "run_retrieval_evaluation",
     "load_eval_cases",
+    "reciprocal_rank",
+    "run_offline_retrieval_evaluation",
+    "run_retrieval_evaluation",
+    "save_retrieval_evaluation",
 ]
