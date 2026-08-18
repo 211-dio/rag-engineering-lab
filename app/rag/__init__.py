@@ -14,6 +14,7 @@ from app.rag.eval_runner import (
     run_retrieval_evaluation,
 )
 from app.rag.eval_service import (
+    build_failed_retrieval_eval_result,
     build_retrieval_eval_result,
 )
 from app.rag.offline_eval import (
@@ -43,6 +44,7 @@ __all__ = [
     "RetrievedDocument",
     "Retriever",
     "build_demo_retriever",
+    "build_failed_retrieval_eval_result",
     "build_retrieval_eval_result",
     "build_retrieval_summary",
     "evaluate_retrieval",

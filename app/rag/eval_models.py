@@ -140,10 +140,16 @@ class RetrievalEvaluationSummary(BaseModel):
         le=1,
     )
 
+    # 检索器执行异常的样例数。
+    # 与 evaluated_cases 无关：无标注样例失败也计入。
+    retrieval_failed_cases: int = Field(
+        default=0,
+        ge=0,
+    )
+
     k: int = Field(
         ge=1,
     )
-
 class RetrievalEvaluationOutput(BaseModel):
     """一次批量检索评测的完整输出。"""
 

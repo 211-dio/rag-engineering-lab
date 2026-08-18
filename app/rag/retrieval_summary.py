@@ -16,12 +16,16 @@ def build_retrieval_summary(
         list[RetrievedDocument],
     ],
     k: int,
+    failed_case_ids: set[str] | None = None,
 ) -> RetrievalEvaluationSummary:
     """
     汇总批量检索指标。
 
     只有 expected_source_ids 非空的样例
     才参与 Hit@K 和 MRR 计算。
+
+    检索失败的样例不会从分母中剔除，
+    以避免虚高 Hit Rate 与 MRR。
     """
 
     if k < 1:
@@ -29,10 +33,13 @@ def build_retrieval_summary(
             "k must be greater than zero"
         )
 
+    failed_ids = failed_case_ids or set()
+
     total_cases = len(cases)
     evaluated_cases = 0
     hit_count = 0
     reciprocal_rank_total = 0.0
+    retrieval_failed_cases = 0
 
     seen_case_ids: set[str] = set()
 
@@ -43,6 +50,9 @@ def build_retrieval_summary(
             )
 
         seen_case_ids.add(case.case_id)
+
+        if case.case_id in failed_ids:
+            retrieval_failed_cases += 1
 
         if not case.expected_source_ids:
             continue
@@ -84,5 +94,8 @@ def build_retrieval_summary(
         hit_count=hit_count,
         hit_rate_at_k=hit_rate_at_k,
         mean_reciprocal_rank=mean_reciprocal_rank,
+        retrieval_failed_cases=(
+            retrieval_failed_cases
+        ),
         k=k,
     )

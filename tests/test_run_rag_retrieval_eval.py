@@ -121,3 +121,8 @@ def test_cli_returns_failure_for_invalid_k(
     assert exit_code == 1
     assert "greater than zero" in captured.out
     assert not output_path.exists()
+
+    assert (
+            "Retrieval failed cases: 0"
+            in captured.out
+    )

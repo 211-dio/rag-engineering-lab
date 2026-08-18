@@ -69,6 +69,7 @@ def print_summary(
     hit_count: int,
     hit_rate_at_k: float,
     mean_reciprocal_rank: float,
+    retrieval_failed_cases: int,
     k: int,
     output_path: Path,
 ) -> None:
@@ -86,6 +87,10 @@ def print_summary(
     print(
         "Mean Reciprocal Rank: "
         f"{mean_reciprocal_rank:.4f}"
+    )
+    print(
+        "Retrieval failed cases: "
+        f"{retrieval_failed_cases}"
     )
     print(f"Output: {output_path}")
 
@@ -110,6 +115,7 @@ def main(
             "RAG retrieval evaluation failed: "
             f"{exc}"
         )
+        print("Retrieval failed cases: 0")
         return 1
 
     summary = output.summary
@@ -121,6 +127,9 @@ def main(
         hit_rate_at_k=summary.hit_rate_at_k,
         mean_reciprocal_rank=(
             summary.mean_reciprocal_rank
+        ),
+        retrieval_failed_cases=(
+            summary.retrieval_failed_cases
         ),
         k=summary.k,
         output_path=args.output,
